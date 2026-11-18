@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>קול וטקסט</title>
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="קול וטקסט">
+<style>
+  :root{--bg:#f6f4ef;--card:#fff;--ink:#1d2321;--muted:#6b726f;--acc:#1f6f5c;--acc2:#e7f2ee;--danger:#b4412f;--line:#e2ded5}
+  @media (prefers-color-scheme:dark){:root{--bg:#141716;--card:#1e2220;--ink:#eef1ef;--muted:#9aa29e;--acc:#4fbf9f;--acc2:#1f2f2a;--danger:#e0705c;--line:#2c312f}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);
+       padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  header{padding:16px 16px 4px}
+  h1{font-size:20px;margin:0}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  nav{display:flex;gap:6px;padding:10px 12px;position:sticky;top:0;background:var(--bg);z-index:2}
+  nav button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 4px;border-radius:12px;font-size:14px}
+  nav button[aria-selected=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+  main{padding:0 12px 40px}
+  section{display:none}
+  section.on{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+  select,input[type=range]{width:100%}
+  select{padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px}
+  textarea{width:100%;min-height:200px;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:16px;line-height:1.5;
+           background:var(--card);color:var(--ink);resize:vertical;font-family:inherit}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .row>*{flex:1}
+  button.b{border:0;border-radius:12px;padding:12px;font-size:15px;background:var(--acc2);color:var(--ink)}
+  button.p{background:var(--acc);color:#fff}
+  button.d{background:var(--danger);color:#fff}
+  button:disabled{opacity:.5}
+  .mic{width:96px;height:96px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:15px;display:block;margin:6px auto 10px;
+       box-shadow:0 4px 14px rgba(0,0,0,.15)}
+  .mic.live{background:var(--danger);animation:pulse 1.2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(180,65,47,.5)}70%{box-shadow:0 0 0 18px rgba(180,65,47,0)}100%{box-shadow:0 0 0 0 rgba(180,65,47,0)}}
+  .status{font-size:13px;color:var(--muted);min-height:18px;margin-top:6px;white-space:pre-wrap}
+  .interim{color:var(--muted)}
+  progress{width:100%;height:10px}
+  .note{font-size:12.5px;color:var(--muted);line-height:1.5}
+  .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);
+         padding:8px 14px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:.92}
+</style>
+</head>
+<body>
+<header>
+  <h1>קול וטקסט</h1>
+  <div class="sub">הכתבה, תמלול הקלטות והקראה. הכול רץ על הטלפון, בלי טוקנים.</div>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="dict" aria-selected="true">🎙️ הכתבה</button>
+  <button role="tab" data-tab="file" aria-selected="false">📁 תמלול הקלטה</button>
+  <button role="tab" data-tab="tts" aria-selected="false">🔊 הקראה</button>
+</nav>
+<main>
+  <div class="card">
+    <label for="lang">שפה</label>
+    <select id="lang">
+      <option value="he-IL" data-w="hebrew">עברית</option>
+      <option value="en-US" data-w="english">English</option>
+      <option value="ar-SA" data-w="arabic">العربية</option>
+      <option value="ru-RU" data-w="russian">Русский</option>
+    </select>
+  </div>
+
+  <!-- Dictation -->
+  <section id="dict" class="on">
+    <div class="card">
+      <button id="micBtn" class="mic">התחל</button>
+      <div id="dictStatus" class="status"></div>
+      <textarea id="dictText" placeholder="הטקסט יופיע כאן תוך כדי דיבור…"></textarea>
+      <div id="dictInterim" class="interim status"></div>
+      <div class="row">
+        <button class="b p" data-copy="dictText">העתק</button>
+        <button class="b" data-share="dictText">שתף</button>
+        <button class="b" data-totts="dictText">הקרא</button>
+        <button class="b" data-clear="dictText">נקה</button>
+      </div>
+      <p class="note">הכתבה חיה משתמשת בזיהוי הדיבור של הטלפון (Google באנדרואיד, Apple באייפון). זה חינמי, אבל דורש אינטרנט. אין רשת? הקלט בלשונית "תמלול הקלטה" ותמלל מקומית.</p>
+    </div>
+  </section>
+
+  <!-- File transcription -->
+  <section id="file">
+    <div class="card">
+      <label for="model">מודל תמלול (Whisper, רץ על המכשיר)</label>
+      <select id="model">
+        <option value="onnx-community/whisper-base">בסיסי · 80MB · מהיר, עברית בינונית</option>
+        <option value="onnx-community/whisper-small" selected>קטן · 250MB · עברית טובה יותר</option>
+        <option value="onnx-community/whisper-tiny">זעיר · 40MB · לאנגלית</option>
+      </select>
+      <div class="row">
+        <button id="pickBtn" class="b p">בחר קובץ שמע או וידאו</button>
+        <button id="recBtn" class="b">● הקלט עכשיו</button>
+      </div>
+      <input id="fileIn" type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.webm,.aac" hidden>
+      <div id="fileName" class="status"></div>
+      <progress id="prog" value="0" max="100" hidden></progress>
+      <div id="fileStatus" class="status"></div>
+      <textarea id="fileText" placeholder="התמלול יופיע כאן…"></textarea>
+      <div class="row">
+        <button class="b p" data-copy="fileText">העתק</button>
+        <button class="b" data-share="fileText">שתף</button>
+        <button class="b" data-save="fileText">שמור קובץ</button>
+        <button class="b" data-clear="fileText">נקה</button>
+      </div>
+      <p class="note">בפעם הראשונה המודל יורד ונשמר בטלפון, ומאז התמלול עובד גם בלי רשת. ההקלטה לא יוצאת מהמכשיר. בטלפון, דקה של הקלטה יכולה לקחת דקה עד כמה דקות, תלוי במכשיר ובמודל. מומלץ להשאיר את המסך דלוק בזמן התמלול.</p>
+    </div>
+  </section>
+
+  <!-- TTS -->
+  <section id="tts">
+    <div class="card">
+      <textarea id="ttsText" placeholder="הדבק כאן טקסט להקראה…"></textarea>
+      <div class="row">
+        <button id="pasteBtn" class="b">הדבק</button>
+        <button class="b" data-clear="ttsText">נקה</button>
+      </div>
+      <div style="margin-top:12px">
+        <label for="voice">קול</label>
+        <select id="voice"></select>
+      </div>
+      <div style="margin-top:10px">
+        <label for="rate">מהירות: <span id="rateV">1.0</span></label>
+        <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1">
+      </div>
+      <div class="row">
+        <button id="speakBtn" class="b p">▶ הקרא</button>
+        <button id="pauseBtn" class="b">⏸ השהה</button>
+        <button id="stopBtn" class="b d">■ עצור</button>
+      </div>
+      <div id="ttsStatus" class="status"></div>
+      <p class="note">ההקראה משתמשת בקולות שמותקנים בטלפון, בלי רשת ובלי עלות. אין קול עברי ברשימה? באנדרואיד: הגדרות ← נגישות ← המרת טקסט לדיבור ← מנוע Google ← התקנת נתוני קול ← עברית. באייפון: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית.</p>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+};
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
+
+// ---------- tabs ----------
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected', x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on', s.id===b.dataset.tab));
+  store.set('tab', b.dataset.tab);
+}));
+const lastTab = store.get('tab','dict'); document.querySelector(`nav button[data-tab="${lastTab}"]`)?.click();
+
+// ---------- language ----------
+const langSel = $('#lang');
+langSel.value = store.get('lang','he-IL');
+langSel.addEventListener('change',()=>{ store.set('lang',langSel.value); fillVoices(); });
+const whisperLang = () => langSel.selectedOptions[0].dataset.w;
+
+// ---------- persist text ----------
+['dictText','fileText','ttsText'].forEach(id=>{
+  const el=$('#'+id); el.value=store.get('t_'+id,'');
+  el.addEventListener('input',()=>store.set('t_'+id, el.value));
+});
+function setText(id, v){ const el=$('#'+id); el.value=v; store.set('t_'+id, v); }
+
+// ---------- common buttons ----------
+document.addEventListener('click', async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.copy){ const v=$('#'+b.dataset.copy).value; try{ await navigator.clipboard.writeText(v); toast('הועתק'); }catch(err){ $('#'+b.dataset.copy).select(); document.execCommand('copy'); toast('הועתק'); } }
+  if(b.dataset.share){ const v=$('#'+b.dataset.share).value; if(navigator.share){ try{ await navigator.share({text:v}); }catch(err){} } else { toast('שיתוף לא נתמך, השתמש בהעתקה'); } }
+  if(b.dataset.clear){ setText(b.dataset.clear,''); }
+  if(b.dataset.totts){ setText('ttsText', $('#'+b.dataset.totts).value); document.querySelector('nav button[data-tab="tts"]').click(); }
+  if(b.dataset.save){ const v=$('#'+b.dataset.save).value; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([v],{type:'text/plain;charset=utf-8'})); a.download='תמלול.txt'; a.click(); }
+});
+
+// ================= 1. LIVE DICTATION (Web Speech API) =================
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const isAndroid = /Android/i.test(navigator.userAgent);
+let rec=null, listening=false, base='';
+const micBtn=$('#micBtn'), dictText=$('#dictText');
+if(!SR){ micBtn.disabled=true; $('#dictStatus').textContent='הדפדפן לא תומך בהכתבה חיה. נסה Chrome באנדרואיד או Safari באייפון, או השתמש בלשונית "תמלול הקלטה".'; }
+
+function startRec(){
+  rec = new SR();
+  rec.lang = langSel.value;
+  rec.interimResults = true;
+  rec.continuous = !isAndroid;   // Android Chrome duplicates text in continuous mode, so we restart instead
+  let sessionFinal='';
+  rec.onresult = ev=>{
+    let interim=''; sessionFinal='';
+    for(let i=0;i<ev.results.length;i++){
+      const r=ev.results[i];
+      if(r.isFinal) sessionFinal += r[0].transcript; else interim += r[0].transcript;
+    }
+    const sep = base && !/\s$/.test(base) ? ' ' : '';
+    dictText.value = base + (sessionFinal ? sep + sessionFinal.trim() : '');
+    $('#dictInterim').textContent = interim;
+  };
+  rec.onerror = ev=>{
+    if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ stopDict(); $('#dictStatus').textContent='אין הרשאה למיקרופון. אשר גישה בהגדרות הדפדפן.'; }
+    else if(ev.error==='network'){ stopDict(); $('#dictStatus').textContent='אין חיבור לרשת. הכתבה חיה דורשת אינטרנט.'; }
+  };
+  rec.onend = ()=>{
+    if(sessionFinal){ const sep = base && !/\s$/.test(base) ? ' ' : ''; base = base + sep + sessionFinal.trim(); }
+    dictText.value = base; store.set('t_dictText', base); $('#dictInterim').textContent='';
+    if(listening){ try{ startRec(); }catch(e){ stopDict(); } }
+  };
+  rec.start();
+}
+function stopDict(){ listening=false; micBtn.classList.remove('live'); micBtn.textContent='התחל'; $('#dictStatus').textContent=''; try{ rec && rec.stop(); }catch(e){} }
+micBtn.addEventListener('click',()=>{
+  if(listening){ stopDict(); return; }
+  base = dictText.value; listening=true; micBtn.classList.add('live'); micBtn.textContent='עצור';
+  $('#dictStatus').textContent='מקשיב… דבר עכשיו';
+  try{ startRec(); }catch(e){ stopDict(); $('#dictStatus').textContent='לא הצלחתי להפעיל את המיקרופון.'; }
+});
+
+// ================= 2. FILE TRANSCRIPTION (local Whisper in a worker) =================
+const modelSel=$('#model'); modelSel.value=store.get('model', modelSel.value);
+modelSel.addEventListener('change',()=>store.set('model',modelSel.value));
+let worker=null, busy=false;
+function getWorker(){
+  if(worker) return worker;
+  worker = new Worker('worker.js', {type:'module'});
+  worker.onmessage = ({data})=>{
+    const st=$('#fileStatus'), pr=$('#prog');
+    if(data.type==='progress'){ pr.hidden=false; pr.value=data.pct; st.textContent=`מוריד את המודל (פעם אחת בלבד)… ${data.pct}%`; }
+    else if(data.type==='ready'){ pr.hidden=true; st.textContent='המודל מוכן. מתמלל… (זה יכול לקחת זמן)'; }
+    else if(data.type==='chunk'){ st.textContent=`מתמלל… ${data.done} מתוך ${data.total} קטעים`; }
+    else if(data.type==='done'){ busy=false; setBusy(false); const prev=$('#fileText').value; setText('fileText', (prev?prev+'\n\n':'')+data.text.trim()); st.textContent=`הסתיים בתוך ${data.secs} שניות.`; toast('התמלול הסתיים'); }
+    else if(data.type==='error'){ busy=false; setBusy(false); pr.hidden=true; st.textContent='שגיאה: '+data.msg; }
+  };
+  worker.onerror = e=>{ busy=false; setBusy(false); $('#fileStatus').textContent='שגיאה בטעינת מנוע התמלול: '+(e.message||'לא ידוע'); };
+  return worker;
+}
+function setBusy(b){ $('#pickBtn').disabled=b; $('#recBtn').disabled=b && !mediaRec; modelSel.disabled=b; }
+
+async function toMono16k(arrayBuf){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  const decoded = await new Promise((res,rej)=>ctx.decodeAudioData(arrayBuf.slice(0), res, rej));
+  ctx.close && ctx.close();
+  const len = Math.ceil(decoded.duration*16000);
+  const off = new OfflineAudioContext(1, len, 16000);
+  const src = off.createBufferSource(); src.buffer=decoded; src.connect(off.destination); src.start();
+  const rendered = await off.startRendering();
+  return {pcm: rendered.getChannelData(0), secs: decoded.duration};
+}
+async function transcribeBlob(blob, name){
+  if(busy) return; busy=true; setBusy(true);
+  $('#fileName').textContent = name;
+  $('#fileStatus').textContent='מפענח את קובץ השמע…';
+  try{
+    const {pcm, secs} = await toMono16k(await blob.arrayBuffer());
+    $('#fileName').textContent = `${name} · ${Math.round(secs)} שניות`;
+    getWorker().postMessage({audio:pcm, model:modelSel.value, language:whisperLang()}, [pcm.buffer]);
+  }catch(e){ busy=false; setBusy(false); $('#fileStatus').textContent='לא הצלחתי לקרוא את הקובץ. נסה פורמט אחר (mp3, m4a, wav).'; }
+}
+$('#pickBtn').addEventListener('click',()=>$('#fileIn').click());
+$('#fileIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) transcribeBlob(f, f.name); e.target.value=''; });
+
+// record in-app, then transcribe locally (works offline after model download)
+let mediaRec=null, chunks=[];
+$('#recBtn').addEventListener('click', async ()=>{
+  const btn=$('#recBtn');
+  if(mediaRec){ mediaRec.stop(); return; }
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRec = new MediaRecorder(stream); chunks=[];
+    mediaRec.ondataavailable = e=>e.data.size && chunks.push(e.data);
+    mediaRec.onstop = ()=>{ stream.getTracks().forEach(t=>t.stop()); const blob=new Blob(chunks,{type:mediaRec.mimeType||'audio/webm'}); mediaRec=null; btn.textContent='● הקלט עכשיו'; btn.classList.remove('d'); transcribeBlob(blob,'הקלטה'); };
+    mediaRec.start(); btn.textContent='■ עצור ותמלל'; btn.classList.add('d'); $('#fileStatus').textContent='מקליט…';
+  }catch(e){ $('#fileStatus').textContent='אין גישה למיקרופון.'; }
+});
+
+// ================= 3. TEXT TO SPEECH =================
+const synth = window.speechSynthesis;
+const voiceSel=$('#voice'), rate=$('#rate');
+rate.value=store.get('rate','1'); $('#rateV').textContent=Number(rate.value).toFixed(1);
+rate.addEventListener('input',()=>{ $('#rateV').textContent=Number(rate.value).toFixed(1); store.set('rate',rate.value); });
+function fillVoices(){
+  if(!synth) return;
+  const all=synth.getVoices(); const pre=langSel.value.slice(0,2).toLowerCase();
+  // Hebrew voices are sometimes tagged "iw"
+  const match = all.filter(v=>{ const l=v.lang.toLowerCase().replace('_','-'); return l.startsWith(pre) || (pre==='he' && l.startsWith('iw')); });
+  const list = match.length ? match : all;
+  voiceSel.innerHTML='';
+  list.forEach((v)=>{ const o=document.createElement('option'); o.value=v.voiceURI; o.textContent=`${v.name} (${v.lang})${v.localService?'':' · רשת'}`; voiceSel.appendChild(o); });
+  const saved=store.get('voice_'+pre,''); if(saved && list.some(v=>v.voiceURI===saved)) voiceSel.value=saved;
+  $('#ttsStatus').textContent = match.length ? '' : (all.length ? 'לא נמצא קול בשפה שבחרת. ראה הוראות למטה.' : 'טוען קולות…');
+}
+if(synth){ fillVoices(); synth.onvoiceschanged = fillVoices; setTimeout(fillVoices,700); }
+else { $('#speakBtn').disabled=true; $('#ttsStatus').textContent='הדפדפן לא תומך בהקראה.'; }
+voiceSel.addEventListener('change',()=>store.set('voice_'+langSel.value.slice(0,2).toLowerCase(), voiceSel.value));
+
+function splitText(t){ // short chunks: Chrome cuts long utterances
+  const parts = t.replace(/\s+/g,' ').match(/[^.!?。؟\n]+[.!?。؟]*\s*/g) || [t];
+  const out=[]; let cur='';
+  for(const p of parts){ if((cur+p).length>180 && cur){ out.push(cur); cur=p; } else cur+=p; }
+  if(cur.trim()) out.push(cur);
+  return out.flatMap(c=> c.length<=220 ? [c] : c.match(/.{1,200}(\s|$)/g));
+}
+let queue=[], qi=0, speaking=false;
+function speakNext(){
+  if(qi>=queue.length){ speaking=false; $('#ttsStatus').textContent='סיום'; return; }
+  const u=new SpeechSynthesisUtterance(queue[qi]);
+  const v=synth.getVoices().find(v=>v.voiceURI===voiceSel.value);
+  if(v){ u.voice=v; u.lang=v.lang; } else u.lang=langSel.value;
+  u.rate=Number(rate.value);
+  u.onend=()=>{ if(!speaking) return; qi++; speakNext(); };
+  u.onerror=()=>{ if(!speaking) return; qi++; speakNext(); };
+  $('#ttsStatus').textContent=`מקריא… ${qi+1}/${queue.length}`;
+  synth.speak(u);
+}
+$('#speakBtn').addEventListener('click',()=>{
+  const t=$('#ttsText').value.trim(); if(!t){ toast('אין טקסט להקראה'); return; }
+  synth.cancel(); queue=splitText(t); qi=0; speaking=true; speakNext();
+});
+$('#pauseBtn').addEventListener('click',()=>{
+  if(synth.paused){ synth.resume(); $('#pauseBtn').textContent='⏸ השהה'; } else { synth.pause(); $('#pauseBtn').textContent='▶ המשך'; }
+});
+$('#stopBtn').addEventListener('click',()=>{ speaking=false; synth.cancel(); $('#pauseBtn').textContent='⏸ השהה'; $('#ttsStatus').textContent='נעצר'; });
+$('#pasteBtn').addEventListener('click', async ()=>{
+  try{ const t=await navigator.clipboard.readText(); setText('ttsText', t); }catch(e){ $('#ttsText').focus(); toast('לחץ לחיצה ארוכה על התיבה ובחר "הדבק"'); }
+});
+
+// ---------- offline / install ----------
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+</script>
+</body>
+</html>
