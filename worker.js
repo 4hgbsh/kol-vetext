@@ -6,11 +6,8 @@ let loadedModel = null;
 
 async function loadLib() {
   if (lib) return lib;
-  try {
-    lib = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0');
-  } catch (e) {
-    lib = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
-  }
+  // Pinned to one exact version so the code cannot change under you.
+  lib = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0');
   lib.env.allowLocalModels = false;
   lib.env.useBrowserCache = true;
   return lib;

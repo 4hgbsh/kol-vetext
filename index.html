@@ -48,6 +48,20 @@
   .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);
          padding:8px 14px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:.92}
+  input.pin{width:100%;font-size:22px;letter-spacing:6px;text-align:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin-top:6px}
+  #lock{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;align-items:center;justify-content:center;padding:24px}
+  #lock.on{display:flex}
+  #lock .card{width:100%;max-width:360px;text-align:center}
+  .err{color:var(--danger);font-size:14px;min-height:20px;margin-top:8px}
+  .link{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:14px;margin-top:12px}
+  h2{font-size:16px;margin:0 0 8px}
+  .hide{display:none!important}
+  .reader{max-height:45vh;overflow:auto;line-height:1.9;font-size:17px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}
+  .reader span{cursor:pointer;border-radius:4px;padding:1px 0}
+  .reader span.done{color:var(--muted)}
+  .reader span.cur{background:var(--acc2);box-shadow:0 0 0 2px var(--acc)}
+  #seek{width:100%}
+  .ctl button{font-size:18px}
 </style>
 </head>
 <body>
@@ -57,8 +71,9 @@
 </header>
 <nav role="tablist">
   <button role="tab" data-tab="dict" aria-selected="true">🎙️ הכתבה</button>
-  <button role="tab" data-tab="file" aria-selected="false">📁 תמלול הקלטה</button>
+  <button role="tab" data-tab="file" aria-selected="false">📁 תמלול</button>
   <button role="tab" data-tab="tts" aria-selected="false">🔊 הקראה</button>
+  <button role="tab" data-tab="set" aria-selected="false" style="flex:.5">⚙️</button>
 </nav>
 <main>
   <div class="card">
@@ -119,36 +134,140 @@
   <!-- TTS -->
   <section id="tts">
     <div class="card">
-      <textarea id="ttsText" placeholder="הדבק כאן טקסט להקראה…"></textarea>
-      <div class="row">
-        <button id="pasteBtn" class="b">הדבק</button>
-        <button class="b" data-clear="ttsText">נקה</button>
+      <div id="editBox">
+        <textarea id="ttsText" placeholder="הדבק כאן טקסט להקראה…"></textarea>
+        <div class="row">
+          <button id="pasteBtn" class="b">הדבק</button>
+          <button class="b" data-clear="ttsText">נקה</button>
+        </div>
       </div>
+      <div id="reader" class="reader hide" aria-live="off"></div>
+
       <div style="margin-top:12px">
+        <input id="seek" type="range" min="0" max="0" value="0" step="1" aria-label="מיקום בטקסט">
+        <div id="posInfo" class="status"></div>
+      </div>
+      <div class="row ctl">
+        <button id="prevBtn" class="b" aria-label="משפט קודם">⏮</button>
+        <button id="playBtn" class="b p" style="flex:2">▶ הקרא</button>
+        <button id="nextBtn" class="b" aria-label="משפט הבא">⏭</button>
+        <button id="stopBtn" class="b d" aria-label="עצור">■</button>
+      </div>
+      <div class="row">
+        <button id="editBtn" class="b hide">✏️ ערוך טקסט</button>
+        <button id="fromStartBtn" class="b hide">⟲ מההתחלה</button>
+      </div>
+      <p class="note" style="margin-top:6px">בזמן ההקראה אפשר להקיש על כל משפט כדי לקפוץ אליו, או לגרור את הפס. בפעם הבאה ההקראה תמשיך מהמקום שעצרת.</p>
+
+      <div style="margin-top:12px">
+        <label for="engine">מנוע הקראה</label>
+        <select id="engine">
+          <option value="sys">קולות הטלפון: כל השפות, בלי רשת</option>
+          <option value="ai">קולות AI: אנגלית בלבד (ניסיוני, כ-90MB)</option>
+        </select>
+      </div>
+      <div style="margin-top:10px">
         <label for="voice">קול</label>
         <select id="voice"></select>
+        <label id="allVoicesRow" style="margin-top:6px;display:flex;gap:6px;align-items:center"><input id="allVoices" type="checkbox"> הצג קולות בכל השפות</label>
       </div>
       <div style="margin-top:10px">
         <label for="rate">מהירות: <span id="rateV">1.0</span></label>
         <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1">
       </div>
-      <div class="row">
-        <button id="speakBtn" class="b p">▶ הקרא</button>
-        <button id="pauseBtn" class="b">⏸ השהה</button>
-        <button id="stopBtn" class="b d">■ עצור</button>
+      <div id="pitchRow" style="margin-top:10px">
+        <label for="pitch">גובה קול: <span id="pitchV">1.0</span></label>
+        <input id="pitch" type="range" min="0.5" max="1.5" step="0.1" value="1">
       </div>
+      <div class="row">
+        <button id="testBtn" class="b">🎧 נסה קול</button>
+        <button id="bgBtn" class="b hide">📴 הכן להאזנה ברקע</button>
+      </div>
+      <div class="row">
+        <button id="saveAudioBtn" class="b hide" disabled>💾 שמור כקובץ שמע</button>
+      </div>
+      <progress id="ttsProg" value="0" max="100" hidden></progress>
       <div id="ttsStatus" class="status"></div>
-      <p class="note">ההקראה משתמשת בקולות שמותקנים בטלפון, בלי רשת ובלי עלות. אין קול עברי ברשימה? באנדרואיד: הגדרות ← נגישות ← המרת טקסט לדיבור ← מנוע Google ← התקנת נתוני קול ← עברית. באייפון: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית.</p>
+
+      <p class="note"><b>האזנה ברקע:</b> עם קולות ה-AI לוחצים "הכן להאזנה ברקע". כל ההקראה נבנית כקובץ שמע אחד, ואז אפשר לכבות את המסך ולשלוט מתוך מסך הנעילה. קולות הטלפון בדרך כלל נעצרים כשהמסך כבה, כי זו מגבלה של הדפדפן.</p>
+      <p class="note">קולות AI: 22 קולות באנגלית (12 נשים, 10 גברים). נשמעים טבעיים יותר, רצים על הטלפון ונשמרים בו אחרי הורדה ראשונה. כרגע יש רק אנגלית.</p>
+      <p class="note">קולות הטלפון: חינמיים ועובדים בלי רשת. אין קול עברי ברשימה? באנדרואיד: הגדרות ← נגישות ← המרת טקסט לדיבור ← מנוע Google ← התקנת נתוני קול ← עברית. באייפון: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית.</p>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section id="set">
+    <div class="card">
+      <h2>🔒 נעילה בקוד</h2>
+      <div id="lockOff">
+        <p class="note">אחרי שמגדירים קוד, הטקסטים השמורים בטלפון מוצפנים בעזרת הקוד, ואי אפשר לקרוא אותם בלעדיו. שים לב: אם שוכחים את הקוד, אי אפשר לשחזר את הטקסטים.</p>
+        <label for="pin1">קוד חדש (4–8 ספרות)</label>
+        <input id="pin1" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">
+        <label for="pin2" style="margin-top:8px">שוב, לאימות</label>
+        <input id="pin2" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">
+        <div class="row"><button id="pinSet" class="b p">הפעל נעילה</button></div>
+        <div id="pinSetErr" class="err"></div>
+      </div>
+      <div id="lockOn" class="hide">
+        <p class="note">הנעילה פעילה והטקסטים מוצפנים.</p>
+        <label for="lockAfter">נעל אוטומטית כשהאפליקציה ברקע יותר מ-</label>
+        <select id="lockAfter">
+          <option value="1">דקה</option>
+          <option value="5">5 דקות</option>
+          <option value="15">15 דקות</option>
+          <option value="-1">רק כשהאפליקציה נסגרת לגמרי</option>
+        </select>
+        <div class="row">
+          <button id="lockNowBtn" class="b p">נעל עכשיו</button>
+          <button id="pinRemove" class="b">בטל נעילה</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🧹 פרטיות</h2>
+      <label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:15px"><input id="noTraceChk" type="checkbox" style="margin-top:4px"> ללא עקבות: שום טקסט לא נשמר בטלפון, וכל מה שהודבק נמחק כשסוגרים את האפליקציה (מומלץ)</label>
+      <label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:15px;margin-top:10px"><input id="localOnlyChk" type="checkbox" style="margin-top:4px"> קולות מקומיים בלבד: מסתיר קולות שמסומנים "רשת", כי הם שולחים את הטקסט לספק הקול (מומלץ)</label>
+      <p class="note">ההקראה לא עוברת דרך שום שרת: קולות הטלפון וקולות ה-AI רצים על המכשיר. מה שנשמר בטלפון הוא רק ההגדרות והמודלים, בלי שום טקסט שלך. שים לב: "העתק" שם את הטקסט בלוח של הטלפון, ו"שמור כקובץ שמע" שומר קובץ בתיקיית ההורדות.</p>
+    </div>
+    <div class="card">
+      <h2>💾 אחסון</h2>
+      <div id="storInfo" class="status"></div>
+      <div class="row"><button id="persistBtn" class="b">בקש אחסון קבוע</button></div>
+      <p class="note">אחסון קבוע מבקש מהדפדפן לא למחוק את מודל התמלול כשנגמר המקום בטלפון.</p>
+    </div>
+    <div class="card">
+      <h2>🗑️ מחיקה</h2>
+      <div class="row"><button id="wipeBtn" class="b d">מחק הכול</button></div>
+      <div id="wipeAsk" class="hide">
+        <p class="note">פעולה זו מוחקת מהטלפון את כל הטקסטים, ההגדרות, הקוד ומודל התמלול. להמשיך?</p>
+        <div class="row"><button id="wipeYes" class="b d">כן, מחק</button><button id="wipeNo" class="b">ביטול</button></div>
+      </div>
+      <p class="note">הקוד מגן על מה ששמור בטלפון. האפליקציה עצמה ציבורית ולא מכילה שום מידע שלך.</p>
     </div>
   </section>
 </main>
+
+<div id="lock">
+  <div class="card">
+    <h2>🔒 קול וטקסט נעול</h2>
+    <input id="pinIn" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" placeholder="קוד">
+    <div class="row"><button id="unlockBtn" class="b p">פתח</button></div>
+    <div id="unlockErr" class="err"></div>
+    <button id="forgotBtn" class="link">שכחתי את הקוד</button>
+    <div id="forgotAsk" class="hide">
+      <p class="note">אפשר לאפס את הנעילה, אבל הטקסטים המוצפנים יימחקו. מודל התמלול וההגדרות יישארו.</p>
+      <div class="row"><button id="forgotYes" class="b d">אפס ומחק טקסטים</button><button id="forgotNo" class="b">ביטול</button></div>
+    </div>
+  </div>
+</div>
 <div id="toast" class="toast"></div>
 
 <script>
 const $ = s => document.querySelector(s);
 const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } },
-  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
 };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
 
@@ -166,20 +285,44 @@ langSel.value = store.get('lang','he-IL');
 langSel.addEventListener('change',()=>{ store.set('lang',langSel.value); fillVoices(); });
 const whisperLang = () => langSel.selectedOptions[0].dataset.w;
 
-// ---------- persist text ----------
-['dictText','fileText','ttsText'].forEach(id=>{
-  const el=$('#'+id); el.value=store.get('t_'+id,'');
-  el.addEventListener('input',()=>store.set('t_'+id, el.value));
-});
-function setText(id, v){ const el=$('#'+id); el.value=v; store.set('t_'+id, v); }
+// ---------- crypto (PIN lock: texts are encrypted with a key derived from the PIN) ----------
+const TEXT_IDS=['dictText','fileText','ttsText'];
+let cryptoKey=null;
+const isLockSet=()=>!!store.get('lock_salt','');
+function b64(buf){ const u=new Uint8Array(buf); let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+function unb64(s){ return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
+async function deriveKey(pin, salt){
+  const base=await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:250000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function enc(text, key=cryptoKey){ const iv=crypto.getRandomValues(new Uint8Array(12)); const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, new TextEncoder().encode(text)); return b64(iv)+'.'+b64(ct); }
+async function dec(s, key=cryptoKey){ const [iv,ct]=s.split('.'); const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv)}, key, unb64(ct)); return new TextDecoder().decode(pt); }
+
+// ---------- persist text (plain, or encrypted when a PIN is set) ----------
+const noTrace=()=>store.get('noTrace','1')==='1';
+function wipeTexts(){ TEXT_IDS.forEach(id=>{ store.del('t_'+id); store.del('e_'+id); }); store.del('tts_pos'); }
+async function saveText(id){
+  const v=$('#'+id).value;
+  if(noTrace()){ store.del('t_'+id); store.del('e_'+id); return; }
+  if(isLockSet()){ if(!cryptoKey) return; store.set('e_'+id, await enc(v)); store.del('t_'+id); }
+  else store.set('t_'+id, v);
+}
+function setText(id, v){ $('#'+id).value=v; saveText(id); }
+async function loadTexts(){
+  for(const id of TEXT_IDS){
+    if(isLockSet()){ const s=store.get('e_'+id,''); $('#'+id).value = s ? await dec(s) : ''; }
+    else $('#'+id).value=store.get('t_'+id,'');
+  }
+}
+TEXT_IDS.forEach(id=>{ let h; $('#'+id).addEventListener('input',()=>{ clearTimeout(h); h=setTimeout(()=>saveText(id),400); }); });
 
 // ---------- common buttons ----------
 document.addEventListener('click', async e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.copy){ const v=$('#'+b.dataset.copy).value; try{ await navigator.clipboard.writeText(v); toast('הועתק'); }catch(err){ $('#'+b.dataset.copy).select(); document.execCommand('copy'); toast('הועתק'); } }
   if(b.dataset.share){ const v=$('#'+b.dataset.share).value; if(navigator.share){ try{ await navigator.share({text:v}); }catch(err){} } else { toast('שיתוף לא נתמך, השתמש בהעתקה'); } }
-  if(b.dataset.clear){ setText(b.dataset.clear,''); }
-  if(b.dataset.totts){ setText('ttsText', $('#'+b.dataset.totts).value); document.querySelector('nav button[data-tab="tts"]').click(); }
+  if(b.dataset.clear){ if(b.dataset.clear==='ttsText') resetPlayer(); setText(b.dataset.clear,''); }
+  if(b.dataset.totts){ resetPlayer(); setText('ttsText', $('#'+b.dataset.totts).value); document.querySelector('nav button[data-tab="tts"]').click(); }
   if(b.dataset.save){ const v=$('#'+b.dataset.save).value; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([v],{type:'text/plain;charset=utf-8'})); a.download='תמלול.txt'; a.click(); }
 });
 
@@ -212,7 +355,7 @@ function startRec(){
   };
   rec.onend = ()=>{
     if(sessionFinal){ const sep = base && !/\s$/.test(base) ? ' ' : ''; base = base + sep + sessionFinal.trim(); }
-    dictText.value = base; store.set('t_dictText', base); $('#dictInterim').textContent='';
+    dictText.value = base; saveText('dictText'); $('#dictInterim').textContent='';
     if(listening){ try{ startRec(); }catch(e){ stopDict(); } }
   };
   rec.start();
@@ -228,16 +371,19 @@ micBtn.addEventListener('click',()=>{
 // ================= 2. FILE TRANSCRIPTION (local Whisper in a worker) =================
 const modelSel=$('#model'); modelSel.value=store.get('model', modelSel.value);
 modelSel.addEventListener('change',()=>store.set('model',modelSel.value));
-let worker=null, busy=false;
+let worker=null, busy=false, pendingFile=[];
 function getWorker(){
   if(worker) return worker;
   worker = new Worker('worker.js', {type:'module'});
   worker.onmessage = ({data})=>{
     const st=$('#fileStatus'), pr=$('#prog');
     if(data.type==='progress'){ pr.hidden=false; pr.value=data.pct; st.textContent=`מוריד את המודל (פעם אחת בלבד)… ${data.pct}%`; }
-    else if(data.type==='ready'){ pr.hidden=true; st.textContent='המודל מוכן. מתמלל… (זה יכול לקחת זמן)'; }
+    else if(data.type==='ready'){ pr.hidden=true; st.textContent='המודל מוכן. מתמלל… (זה יכול לקחת זמן)'; askPersist(); }
     else if(data.type==='chunk'){ st.textContent=`מתמלל… ${data.done} מתוך ${data.total} קטעים`; }
-    else if(data.type==='done'){ busy=false; setBusy(false); const prev=$('#fileText').value; setText('fileText', (prev?prev+'\n\n':'')+data.text.trim()); st.textContent=`הסתיים בתוך ${data.secs} שניות.`; toast('התמלול הסתיים'); }
+    else if(data.type==='done'){ busy=false; setBusy(false);
+      if(isLockSet() && !cryptoKey){ pendingFile.push(data.text.trim()); }
+      else { const prev=$('#fileText').value; setText('fileText', (prev?prev+'\n\n':'')+data.text.trim()); }
+      st.textContent=`הסתיים בתוך ${data.secs} שניות.`; toast('התמלול הסתיים'); }
     else if(data.type==='error'){ busy=false; setBusy(false); pr.hidden=true; st.textContent='שגיאה: '+data.msg; }
   };
   worker.onerror = e=>{ busy=false; setBusy(false); $('#fileStatus').textContent='שגיאה בטעינת מנוע התמלול: '+(e.message||'לא ידוע'); };
@@ -270,69 +416,407 @@ $('#pickBtn').addEventListener('click',()=>$('#fileIn').click());
 $('#fileIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) transcribeBlob(f, f.name); e.target.value=''; });
 
 // record in-app, then transcribe locally (works offline after model download)
-let mediaRec=null, chunks=[];
+let mediaRec=null, recParts=[];
 $('#recBtn').addEventListener('click', async ()=>{
   const btn=$('#recBtn');
   if(mediaRec){ mediaRec.stop(); return; }
   try{
     const stream = await navigator.mediaDevices.getUserMedia({audio:true});
-    mediaRec = new MediaRecorder(stream); chunks=[];
-    mediaRec.ondataavailable = e=>e.data.size && chunks.push(e.data);
-    mediaRec.onstop = ()=>{ stream.getTracks().forEach(t=>t.stop()); const blob=new Blob(chunks,{type:mediaRec.mimeType||'audio/webm'}); mediaRec=null; btn.textContent='● הקלט עכשיו'; btn.classList.remove('d'); transcribeBlob(blob,'הקלטה'); };
+    mediaRec = new MediaRecorder(stream); recParts=[];
+    mediaRec.ondataavailable = e=>e.data.size && recParts.push(e.data);
+    mediaRec.onstop = ()=>{ stream.getTracks().forEach(t=>t.stop()); const blob=new Blob(recParts,{type:mediaRec.mimeType||'audio/webm'}); mediaRec=null; btn.textContent='● הקלט עכשיו'; btn.classList.remove('d'); transcribeBlob(blob,'הקלטה'); };
     mediaRec.start(); btn.textContent='■ עצור ותמלל'; btn.classList.add('d'); $('#fileStatus').textContent='מקליט…';
   }catch(e){ $('#fileStatus').textContent='אין גישה למיקרופון.'; }
 });
 
 // ================= 3. TEXT TO SPEECH =================
 const synth = window.speechSynthesis;
-const voiceSel=$('#voice'), rate=$('#rate');
+const voiceSel=$('#voice'), rate=$('#rate'), pitch=$('#pitch'), engineSel=$('#engine'), allVoices=$('#allVoices');
+const reader=$('#reader'), seek=$('#seek'), playBtn=$('#playBtn');
 rate.value=store.get('rate','1'); $('#rateV').textContent=Number(rate.value).toFixed(1);
-rate.addEventListener('input',()=>{ $('#rateV').textContent=Number(rate.value).toFixed(1); store.set('rate',rate.value); });
+pitch.value=store.get('pitch','1'); $('#pitchV').textContent=Number(pitch.value).toFixed(1);
+engineSel.value=store.get('engine','sys');
+allVoices.checked=store.get('allVoices','0')==='1';
+const isAI=()=>engineSel.value==='ai';
+
+// High-quality on-device English voices (Kokoro)
+const AI_VOICES=[
+  ['af_heart','👩 Heart · אישה, ארה״ב (מומלץ)'],['af_bella','👩 Bella · אישה, ארה״ב'],['af_nicole','👩 Nicole · אישה, ארה״ב (רך)'],['af_sarah','👩 Sarah · אישה, ארה״ב'],['af_sky','👩 Sky · אישה, ארה״ב'],['af_nova','👩 Nova · אישה, ארה״ב'],['af_jessica','👩 Jessica · אישה, ארה״ב'],['af_river','👩 River · אישה, ארה״ב'],
+  ['bf_emma','👩 Emma · אישה, בריטניה'],['bf_isabella','👩 Isabella · אישה, בריטניה'],['bf_alice','👩 Alice · אישה, בריטניה'],['bf_lily','👩 Lily · אישה, בריטניה'],
+  ['am_michael','👨 Michael · גבר, ארה״ב (מומלץ)'],['am_fenrir','👨 Fenrir · גבר, ארה״ב'],['am_puck','👨 Puck · גבר, ארה״ב'],['am_adam','👨 Adam · גבר, ארה״ב'],['am_liam','👨 Liam · גבר, ארה״ב'],['am_onyx','👨 Onyx · גבר, ארה״ב'],
+  ['bm_george','👨 George · גבר, בריטניה'],['bm_fable','👨 Fable · גבר, בריטניה'],['bm_lewis','👨 Lewis · גבר, בריטניה'],['bm_daniel','👨 Daniel · גבר, בריטניה']];
+
+const voiceKey=()=> isAI() ? 'voice_ai' : 'voice_'+langSel.value.slice(0,2).toLowerCase();
 function fillVoices(){
+  const isA=isAI();
+  $('#allVoicesRow').classList.toggle('hide', isA);
+  $('#pitchRow').classList.toggle('hide', isA);
+  $('#saveAudioBtn').classList.toggle('hide', !isA);
+  $('#bgBtn').classList.toggle('hide', !isA);
+  voiceSel.innerHTML='';
+  if(isA){
+    AI_VOICES.forEach(([id,name])=>{ const o=document.createElement('option'); o.value=id; o.textContent=name; voiceSel.appendChild(o); });
+    voiceSel.value=store.get('voice_ai','af_heart');
+    $('#ttsStatus').textContent = langSel.value.startsWith('en') ? '' : 'קולות AI קוראים רק טקסט באנגלית.';
+    return;
+  }
   if(!synth) return;
-  const all=synth.getVoices(); const pre=langSel.value.slice(0,2).toLowerCase();
+  const allRaw=synth.getVoices(); const hidNet=store.get('localOnly','1')==='1';
+  const all = hidNet ? allRaw.filter(v=>v.localService) : allRaw;
+  const pre=langSel.value.slice(0,2).toLowerCase();
   // Hebrew voices are sometimes tagged "iw"
   const match = all.filter(v=>{ const l=v.lang.toLowerCase().replace('_','-'); return l.startsWith(pre) || (pre==='he' && l.startsWith('iw')); });
-  const list = match.length ? match : all;
-  voiceSel.innerHTML='';
+  const list = (allVoices.checked || !match.length) ? [...all].sort((a,b)=>a.lang.localeCompare(b.lang)) : match;
   list.forEach((v)=>{ const o=document.createElement('option'); o.value=v.voiceURI; o.textContent=`${v.name} (${v.lang})${v.localService?'':' · רשת'}`; voiceSel.appendChild(o); });
-  const saved=store.get('voice_'+pre,''); if(saved && list.some(v=>v.voiceURI===saved)) voiceSel.value=saved;
-  $('#ttsStatus').textContent = match.length ? '' : (all.length ? 'לא נמצא קול בשפה שבחרת. ראה הוראות למטה.' : 'טוען קולות…');
+  const saved=store.get(voiceKey(),''); if(saved && list.some(v=>v.voiceURI===saved)) voiceSel.value=saved;
+  $('#ttsStatus').textContent = match.length ? `${match.length} קולות בשפה הזו · ${all.length} בסך הכול` : (all.length ? 'לא נמצא קול בשפה שבחרת. ראה הוראות למטה.' : (hidNet && allRaw.length ? 'אין קולות מקומיים. התקן נתוני קול (הוראות למטה).' : 'טוען קולות…'));
 }
-if(synth){ fillVoices(); synth.onvoiceschanged = fillVoices; setTimeout(fillVoices,700); }
-else { $('#speakBtn').disabled=true; $('#ttsStatus').textContent='הדפדפן לא תומך בהקראה.'; }
-voiceSel.addEventListener('change',()=>store.set('voice_'+langSel.value.slice(0,2).toLowerCase(), voiceSel.value));
+if(synth){ synth.onvoiceschanged = fillVoices; setTimeout(fillVoices,700); }
+fillVoices();
+// Changing voice/speed mid-reading: restart the current sentence with the new setting
+function settingChanged(){ if(playing) playFrom(idx); }
+voiceSel.addEventListener('change',()=>{ store.set(voiceKey(), voiceSel.value); settingChanged(); });
+engineSel.addEventListener('change',()=>{ stopAll(); store.set('engine',engineSel.value); fillVoices(); });
+allVoices.addEventListener('change',()=>{ store.set('allVoices', allVoices.checked?'1':'0'); fillVoices(); });
+rate.addEventListener('input',()=>{ $('#rateV').textContent=Number(rate.value).toFixed(1); store.set('rate',rate.value); });
+rate.addEventListener('change', settingChanged);
+pitch.addEventListener('input',()=>{ $('#pitchV').textContent=Number(pitch.value).toFixed(1); store.set('pitch',pitch.value); });
+pitch.addEventListener('change', settingChanged);
 
-function splitText(t){ // short chunks: Chrome cuts long utterances
-  const parts = t.replace(/\s+/g,' ').match(/[^.!?。؟\n]+[.!?。؟]*\s*/g) || [t];
+function splitText(t){ // sentence-sized chunks: Chrome cuts long utterances, Kokoro has an input limit
+  const parts = t.replace(/[ \t]+/g,' ').match(/[^.!?。؟\n]+[.!?。؟]*\s*|\n+/g) || [t];
   const out=[]; let cur='';
-  for(const p of parts){ if((cur+p).length>180 && cur){ out.push(cur); cur=p; } else cur+=p; }
-  if(cur.trim()) out.push(cur);
-  return out.flatMap(c=> c.length<=220 ? [c] : c.match(/.{1,200}(\s|$)/g));
+  for(const p of parts){
+    if(/^\n+$/.test(p)){ if(cur.trim()) out.push(cur.trim()); cur=''; continue; }
+    cur+=p; if(cur.trim().length>=25){ out.push(cur.trim()); cur=''; } // one sentence per step; very short ones are merged
+  }
+  if(cur.trim()) out.push(cur.trim());
+  return out.flatMap(c=> c.length<=220 ? [c] : c.match(/.{1,200}(\s|$)/g).map(s=>s.trim())).filter(Boolean);
 }
-let queue=[], qi=0, speaking=false;
-function speakNext(){
-  if(qi>=queue.length){ speaking=false; $('#ttsStatus').textContent='סיום'; return; }
-  const u=new SpeechSynthesisUtterance(queue[qi]);
+function hash(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return (h>>>0).toString(36); }
+const fmt=s=>{ s=Math.max(0,Math.round(s||0)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+
+// ================= player state =================
+let chunks=[], cum=[], idx=0, playing=false, textHash='';
+function prepare(){
+  const t=$('#ttsText').value.trim(); if(!t) return false;
+  const h=hash(t);
+  if(h!==textHash){
+    textHash=h; chunks=splitText(t);
+    cum=[0]; chunks.forEach(c=>cum.push(cum[cum.length-1]+c.length));
+    const saved=store.get('tts_pos','').split('#');
+    idx = saved[0]===h ? Math.min(Number(saved[1])||0, chunks.length-1) : 0;
+    resetAI(); renderReader();
+  }
+  return true;
+}
+function renderReader(){
+  reader.innerHTML='';
+  chunks.forEach((c,i)=>{ const s=document.createElement('span'); s.textContent=c+' '; s.dataset.i=i; reader.appendChild(s); });
+  seek.max=Math.max(0,chunks.length-1); updatePos(true);
+}
+reader.addEventListener('click',e=>{ const s=e.target.closest('span'); if(s) playFrom(Number(s.dataset.i)); });
+function showReader(on){
+  $('#editBox').classList.toggle('hide', on); reader.classList.toggle('hide', !on);
+  $('#editBtn').classList.toggle('hide', !on); $('#fromStartBtn').classList.toggle('hide', !on);
+}
+function updatePos(scroll){
+  const n=chunks.length;
+  seek.value=idx;
+  if(!n){ $('#posInfo').textContent=''; return; }
+  const spans=reader.children;
+  for(let i=0;i<spans.length;i++){ spans[i].classList.toggle('cur', i===idx); spans[i].classList.toggle('done', i<idx); }
+  if((scroll||playing) && !reader.classList.contains('hide') && spans[idx]) spans[idx].scrollIntoView({block:'center', behavior:'smooth'});
+  const pct=Math.round(cum[idx]/cum[n]*100);
+  let left;
+  if(isAI() && aiFull && audioEl.duration) left=audioEl.duration-audioEl.currentTime;
+  else left=(cum[n]-cum[idx])/(14*Number(rate.value));
+  $('#posInfo').textContent=`משפט ${idx+1} מתוך ${n} · ${pct}% · נותרו כ-${fmt(left)}`;
+  if(!noTrace()) store.set('tts_pos', textHash+'#'+idx);
+  if('mediaSession' in navigator && playing){
+    try{ navigator.mediaSession.metadata=new MediaMetadata({title:'קול וטקסט', artist:(chunks[idx]||'').slice(0,80), artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]}); }catch(e){}
+  }
+}
+function setPlayingUI(on){
+  playing=on; playBtn.textContent = on ? '⏸ השהה' : '▶ המשך';
+  if('mediaSession' in navigator) try{ navigator.mediaSession.playbackState = on?'playing':'paused'; }catch(e){}
+}
+function playFrom(i){
+  if(!chunks.length && !prepare()) return;
+  idx=Math.max(0,Math.min(i,chunks.length-1));
+  setPlayingUI(true); updatePos(true);
+  if(isAI()) aiPlayFrom(idx); else sysPlayFrom(idx);
+}
+function pausePlayback(){ setPlayingUI(false); sysStop(); if(aiFull) audioEl.pause(); else stopAudio(); updatePos(); }
+function finish(){ setPlayingUI(false); idx=0; updatePos(); playBtn.textContent='▶ הקרא שוב'; $('#ttsStatus').textContent='סיום'; }
+function stepBy(d){
+  if(!chunks.length && !prepare()) return;
+  const j=Math.max(0,Math.min(idx+d,chunks.length-1));
+  if(playing) playFrom(j); else { idx=j; updatePos(true); }
+}
+
+// ================= system voices =================
+let utterToken=0;
+function sysStop(){ utterToken++; if(synth) synth.cancel(); }
+function sysPlayFrom(i){
+  if(!synth) return;
+  sysStop(); const tok=utterToken;
+  const u=new SpeechSynthesisUtterance(chunks[i]);
   const v=synth.getVoices().find(v=>v.voiceURI===voiceSel.value);
   if(v){ u.voice=v; u.lang=v.lang; } else u.lang=langSel.value;
-  u.rate=Number(rate.value);
-  u.onend=()=>{ if(!speaking) return; qi++; speakNext(); };
-  u.onerror=()=>{ if(!speaking) return; qi++; speakNext(); };
-  $('#ttsStatus').textContent=`מקריא… ${qi+1}/${queue.length}`;
-  synth.speak(u);
+  u.rate=Number(rate.value); u.pitch=Number(pitch.value);
+  const next=()=>{ if(tok!==utterToken || !playing) return; if(idx+1<chunks.length){ idx++; updatePos(); sysPlayFrom(idx); } else finish(); };
+  u.onend=next;
+  u.onerror=e=>{ if(e.error==='interrupted'||e.error==='canceled') return; next(); };
+  setTimeout(()=>{ if(tok===utterToken) synth.speak(u); }, 60); // Chrome drops speak() right after cancel()
 }
-$('#speakBtn').addEventListener('click',()=>{
-  const t=$('#ttsText').value.trim(); if(!t){ toast('אין טקסט להקראה'); return; }
-  synth.cancel(); queue=splitText(t); qi=0; speaking=true; speakNext();
+
+// ================= AI voices =================
+let ttsWorker=null, aiJob=0, aiCache=[], aiSr=24000, aiKey='', aiWaiting=-1, aiFull=null, aiOffsets=[], bgPreparing=false;
+const audioEl=new Audio(); audioEl.preload='auto';
+const aiKeyNow=()=>voiceSel.value+'|'+rate.value+'|'+textHash;
+function resetAI(){ aiCache=[]; aiKey=''; aiWaiting=-1; dropFull(); }
+function dropFull(){ if(aiFull){ try{ audioEl.pause(); }catch(e){} URL.revokeObjectURL(aiFull); } aiFull=null; aiOffsets=[]; $('#saveAudioBtn').disabled=true; }
+function ensureKey(){ if(aiKey!==aiKeyNow()){ aiCache=[]; dropFull(); aiKey=aiKeyNow(); } }
+function stopAudio(){ try{ audioEl.pause(); audioEl.onended=null; if(!aiFull) audioEl.removeAttribute('src'); }catch(e){} }
+function wavBlob(f32, sr){
+  const buf=new ArrayBuffer(44+f32.length*2), v=new DataView(buf);
+  const w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4,36+f32.length*2,true); w(8,'WAVE'); w(12,'fmt ');
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,sr,true);
+  v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,f32.length*2,true);
+  for(let i=0;i<f32.length;i++){ const s=Math.max(-1,Math.min(1,f32[i])); v.setInt16(44+i*2, s<0?s*0x8000:s*0x7fff, true); }
+  return new Blob([buf],{type:'audio/wav'});
+}
+function getTtsWorker(){
+  if(ttsWorker) return ttsWorker;
+  ttsWorker=new Worker('tts-worker.js',{type:'module'});
+  ttsWorker.onmessage=({data})=>{
+    const st=$('#ttsStatus'), pr=$('#ttsProg');
+    if(data.type==='progress'){ pr.hidden=false; pr.value=data.pct; st.textContent=`מוריד קולות AI (פעם אחת בלבד)… ${data.pct}%`; return; }
+    if(data.type==='ready'){ pr.hidden=true; st.textContent=''; askPersist(); return; }
+    if(data.type==='error'){ pr.hidden=true; st.textContent='שגיאה במנוע קולות AI: '+data.msg; return; }
+    if(data.type!=='audio') return;
+    aiSr=data.sr;
+    if(data.key==='__test'){ const url=URL.createObjectURL(wavBlob(data.pcm,data.sr)); stopAudio(); audioEl.src=url; audioEl.onended=()=>URL.revokeObjectURL(url); st.textContent=''; audioEl.play().catch(()=>{}); return; }
+    if(data.key!==aiKey) return;
+    aiCache[data.i]=data.pcm;
+    if(bgPreparing){
+      let done=0; for(let i=0;i<chunks.length;i++) if(aiCache[i]) done++;
+      pr.hidden=false; pr.value=Math.round(done/chunks.length*100); st.textContent=`מכין קובץ להאזנה ברקע… ${done}/${chunks.length}`;
+      if(done===chunks.length) buildFull();
+    }
+    if(playing && !aiFull && aiWaiting===data.i){ aiWaiting=-1; playChunk(data.i); }
+  };
+  ttsWorker.onerror=e=>{ $('#ttsStatus').textContent='שגיאה בטעינת קולות AI: '+(e.message||'לא ידוע'); };
+  return ttsWorker;
+}
+function requestGen(from){
+  const items=[]; for(let i=from;i<chunks.length;i++) if(!aiCache[i]) items.push({i, text:chunks[i]});
+  if(bgPreparing) for(let i=0;i<from;i++) if(!aiCache[i]) items.push({i, text:chunks[i]});
+  if(!items.length) return;
+  getTtsWorker().postMessage({type:'speak', job:++aiJob, key:aiKey, items, voice:voiceSel.value, speed:Number(rate.value)});
+}
+function aiPlayFrom(i){
+  ensureKey(); stopAudio();
+  if(aiFull){ audioEl.currentTime=aiOffsets[i]; audioEl.onended=()=>finish(); audioEl.play().catch(()=>{}); return; }
+  if(aiCache[i]) playChunk(i); else { aiWaiting=i; $('#ttsStatus').textContent='מייצר קול…'; }
+  requestGen(i);
+}
+function playChunk(i){
+  const url=URL.createObjectURL(wavBlob(aiCache[i],aiSr));
+  audioEl.src=url;
+  audioEl.onended=()=>{ URL.revokeObjectURL(url); if(!playing) return;
+    if(i+1<chunks.length){ idx=i+1; updatePos(); if(aiCache[idx]) playChunk(idx); else { aiWaiting=idx; $('#ttsStatus').textContent='מייצר את ההמשך…'; } }
+    else finish(); };
+  $('#ttsStatus').textContent='';
+  audioEl.play().catch(()=>{ setPlayingUI(false); $('#ttsStatus').textContent='הדפדפן חסם השמעה. לחץ שוב על "המשך".'; });
+}
+function buildFull(){
+  bgPreparing=false;
+  let len=0; for(let i=0;i<chunks.length;i++) len+=aiCache[i].length;
+  const all=new Float32Array(len); let o=0; const offs=[];
+  for(let i=0;i<chunks.length;i++){ offs.push(o/aiSr); all.set(aiCache[i],o); o+=aiCache[i].length; }
+  dropFull(); aiOffsets=offs;
+  aiFull=URL.createObjectURL(wavBlob(all,aiSr));
+  try{ audioEl.pause(); }catch(e){} audioEl.src=aiFull;
+  $('#saveAudioBtn').disabled=false;
+  $('#ttsProg').hidden=true; $('#ttsStatus').textContent='✅ מוכן להאזנה ברקע. אפשר לכבות את המסך.';
+  toast('מוכן להאזנה ברקע');
+  playFrom(idx);
+}
+audioEl.addEventListener('timeupdate',()=>{
+  if(!aiFull || !playing) return;
+  let j=0; while(j+1<aiOffsets.length && aiOffsets[j+1]<=audioEl.currentTime) j++;
+  if(j!==idx){ idx=j; updatePos(); }
 });
-$('#pauseBtn').addEventListener('click',()=>{
-  if(synth.paused){ synth.resume(); $('#pauseBtn').textContent='⏸ השהה'; } else { synth.pause(); $('#pauseBtn').textContent='▶ המשך'; }
+// keep UI in sync when playback is paused/resumed from the lock screen or headphones
+audioEl.addEventListener('pause',()=>{ if(aiFull && playing && !audioEl.ended) setPlayingUI(false); });
+audioEl.addEventListener('play',()=>{ if(aiFull && !playing) setPlayingUI(true); });
+
+function stopAll(){
+  setPlayingUI(false); sysStop(); bgPreparing=false; aiWaiting=-1;
+  try{ audioEl.pause(); }catch(e){}
+  aiJob++; if(ttsWorker) ttsWorker.postMessage({type:'cancel', job:aiJob});
+  $('#ttsProg').hidden=true;
+}
+function resetPlayer(){ stopAll(); chunks=[]; cum=[]; textHash=''; idx=0; resetAI(); reader.innerHTML=''; showReader(false); updatePos(); playBtn.textContent='▶ הקרא'; }
+
+// ================= controls =================
+playBtn.addEventListener('click',()=>{
+  if(playing){ pausePlayback(); return; }
+  if(!prepare()){ toast('אין טקסט להקראה'); return; }
+  showReader(true); playFrom(idx);
 });
-$('#stopBtn').addEventListener('click',()=>{ speaking=false; synth.cancel(); $('#pauseBtn').textContent='⏸ השהה'; $('#ttsStatus').textContent='נעצר'; });
+$('#prevBtn').addEventListener('click',()=>stepBy(-1));
+$('#nextBtn').addEventListener('click',()=>stepBy(1));
+seek.addEventListener('input',()=>{ if(!chunks.length) return; idx=Number(seek.value); updatePos(); });
+seek.addEventListener('change',()=>{ if(!chunks.length) return; if(playing) playFrom(Number(seek.value)); });
+$('#stopBtn').addEventListener('click',()=>{ stopAll(); showReader(false); if(chunks.length) playBtn.textContent='▶ המשך'; $('#ttsStatus').textContent='נעצר. "המשך" ימשיך מאותו משפט.'; });
+$('#fromStartBtn').addEventListener('click',()=>{ showReader(true); playFrom(0); });
+$('#editBtn').addEventListener('click',()=>{ pausePlayback(); showReader(false); });
+$('#ttsText').addEventListener('input',()=>{ if(playing) stopAll(); playBtn.textContent='▶ הקרא'; });
+$('#testBtn').addEventListener('click',()=>{
+  const samples={he:'שלום, זה הקול שבחרת. ככה הוא נשמע.', en:'Hello, this is the voice you chose. This is how it sounds.', ar:'مرحبا، هذا هو الصوت الذي اخترته.', ru:'Привет, это выбранный вами голос.'};
+  if(playing) pausePlayback();
+  if(isAI()){ getTtsWorker().postMessage({type:'speak', job:++aiJob, key:'__test', items:[{i:0,text:samples.en}], voice:voiceSel.value, speed:Number(rate.value)}); $('#ttsStatus').textContent='מכין דוגמה…'; return; }
+  if(!synth) return; sysStop();
+  const u=new SpeechSynthesisUtterance(samples[langSel.value.slice(0,2)]||samples.en);
+  const v=synth.getVoices().find(v=>v.voiceURI===voiceSel.value); if(v){ u.voice=v; u.lang=v.lang; }
+  u.rate=Number(rate.value); u.pitch=Number(pitch.value); setTimeout(()=>synth.speak(u),60);
+});
+$('#bgBtn').addEventListener('click',()=>{
+  if(!prepare()){ toast('אין טקסט להקראה'); return; }
+  showReader(true); ensureKey();
+  if(aiFull){ playFrom(idx); return; }
+  if(chunks.every((_,i)=>aiCache[i])){ buildFull(); return; }
+  sysStop(); stopAudio(); setPlayingUI(false);
+  bgPreparing=true; $('#ttsProg').hidden=false; $('#ttsProg').value=0;
+  $('#ttsStatus').textContent='מכין קובץ להאזנה ברקע… השאר את המסך דלוק עד שזה מוכן.';
+  requestGen(0);
+});
+$('#saveAudioBtn').addEventListener('click',()=>{
+  if(!aiFull) return;
+  const a=document.createElement('a'); a.href=aiFull; a.download='הקראה.wav'; a.click();
+});
+if('mediaSession' in navigator){
+  const ms=navigator.mediaSession, h=(a,f)=>{ try{ ms.setActionHandler(a,f); }catch(e){} };
+  h('play',()=>{ if(!playing && chunks.length) playFrom(idx); });
+  h('pause',()=>pausePlayback());
+  h('previoustrack',()=>stepBy(-1));
+  h('nexttrack',()=>stepBy(1));
+  h('seekbackward',()=>{ if(aiFull){ audioEl.currentTime=Math.max(0,audioEl.currentTime-10); } else stepBy(-1); });
+  h('seekforward',()=>{ if(aiFull){ audioEl.currentTime=Math.min(audioEl.duration||0,audioEl.currentTime+10); } else stepBy(1); });
+}
 $('#pasteBtn').addEventListener('click', async ()=>{
   try{ const t=await navigator.clipboard.readText(); setText('ttsText', t); }catch(e){ $('#ttsText').focus(); toast('לחץ לחיצה ארוכה על התיבה ובחר "הדבק"'); }
 });
+
+// ================= 4. SETTINGS: PIN LOCK, STORAGE, WIPE =================
+const pinOk = p => /^\d{4,8}$/.test(p);
+function refreshLockUI(){
+  $('#lockOff').classList.toggle('hide', isLockSet());
+  $('#lockOn').classList.toggle('hide', !isLockSet());
+  $('#lockAfter').value = store.get('lock_after','5');
+}
+function lockNow(){
+  if(!isLockSet()) return;
+  if(listening) stopDict();
+  resetPlayer();
+  cryptoKey=null;
+  TEXT_IDS.forEach(id=>{ $('#'+id).value=''; });
+  $('#pinIn').value=''; $('#unlockErr').textContent='';
+  $('#forgotAsk').classList.add('hide');
+  $('#lock').classList.add('on');
+}
+async function tryUnlock(){
+  const until=Number(store.get('lock_until','0'));
+  if(Date.now()<until){ $('#unlockErr').textContent=`יותר מדי ניסיונות. נסה שוב בעוד ${Math.ceil((until-Date.now())/1000)} שניות.`; return; }
+  const pin=$('#pinIn').value;
+  try{
+    const key=await deriveKey(pin, unb64(store.get('lock_salt','')));
+    if(await dec(store.get('lock_check',''), key)!=='ok') throw 0;
+    cryptoKey=key; store.del('lock_fails'); store.del('lock_until');
+    await loadTexts();
+    if(pendingFile.length){ const prev=$('#fileText').value; setText('fileText',(prev?prev+'\n\n':'')+pendingFile.join('\n\n')); pendingFile=[]; }
+    $('#lock').classList.remove('on'); $('#pinIn').value='';
+  }catch(e){
+    const f=Number(store.get('lock_fails','0'))+1; store.set('lock_fails',f);
+    if(f>=5){ store.set('lock_until', Date.now()+30000*Math.pow(2,f-5)); }
+    $('#unlockErr').textContent='קוד שגוי';
+    $('#pinIn').value='';
+  }
+}
+$('#unlockBtn').addEventListener('click', tryUnlock);
+$('#pinIn').addEventListener('keydown', e=>{ if(e.key==='Enter') tryUnlock(); });
+$('#forgotBtn').addEventListener('click',()=>$('#forgotAsk').classList.remove('hide'));
+$('#forgotNo').addEventListener('click',()=>$('#forgotAsk').classList.add('hide'));
+$('#forgotYes').addEventListener('click',()=>{
+  ['lock_salt','lock_check','lock_fails','lock_until'].forEach(k=>store.del(k));
+  TEXT_IDS.forEach(id=>{ store.del('e_'+id); store.del('t_'+id); $('#'+id).value=''; });
+  $('#lock').classList.remove('on'); refreshLockUI(); toast('הנעילה אופסה');
+});
+$('#pinSet').addEventListener('click', async ()=>{
+  const a=$('#pin1').value, b=$('#pin2').value, err=$('#pinSetErr');
+  if(!pinOk(a)){ err.textContent='הקוד צריך להיות 4 עד 8 ספרות.'; return; }
+  if(a!==b){ err.textContent='הקודים לא זהים.'; return; }
+  err.textContent='';
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const key=await deriveKey(a, salt);
+  store.set('lock_salt', b64(salt)); store.set('lock_check', await enc('ok', key));
+  cryptoKey=key;
+  for(const id of TEXT_IDS) await saveText(id); // migrate current texts to encrypted form
+  $('#pin1').value=''; $('#pin2').value='';
+  refreshLockUI(); toast('הנעילה הופעלה');
+});
+$('#pinRemove').addEventListener('click', async ()=>{
+  if(!cryptoKey) return;
+  const vals=TEXT_IDS.map(id=>$('#'+id).value);
+  ['lock_salt','lock_check','lock_fails','lock_until'].forEach(k=>store.del(k));
+  TEXT_IDS.forEach((id,i)=>{ store.del('e_'+id); store.set('t_'+id, vals[i]); });
+  cryptoKey=null; refreshLockUI(); toast('הנעילה בוטלה');
+});
+const ntc=$('#noTraceChk'), loc=$('#localOnlyChk');
+ntc.checked=noTrace(); loc.checked=store.get('localOnly','1')==='1';
+ntc.addEventListener('change',()=>{ store.set('noTrace', ntc.checked?'1':'0'); if(ntc.checked){ wipeTexts(); toast('טקסטים שמורים נמחקו'); } else { TEXT_IDS.forEach(id=>saveText(id)); } });
+loc.addEventListener('change',()=>{ store.set('localOnly', loc.checked?'1':'0'); fillVoices(); });
+$('#lockAfter').addEventListener('change',()=>store.set('lock_after', $('#lockAfter').value));
+$('#lockNowBtn').addEventListener('click', lockNow);
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ hiddenAt=Date.now(); return; }
+  const mins=Number(store.get('lock_after','5'));
+  if(isLockSet() && cryptoKey && mins>0 && Date.now()-hiddenAt > mins*60000) lockNow();
+});
+
+async function askPersist(){ try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){} showStorage(); }
+async function showStorage(){
+  const el=$('#storInfo'); if(!navigator.storage){ el.textContent='הדפדפן לא מדווח על אחסון.'; return; }
+  try{
+    const est=navigator.storage.estimate ? await navigator.storage.estimate() : {};
+    const per=navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    const mb=est.usage ? (est.usage/1048576).toFixed(0) : '?';
+    el.textContent=`בשימוש: כ-${mb}MB · אחסון קבוע: ${per?'פעיל ✅':'לא פעיל'}`;
+  }catch(e){ el.textContent=''; }
+}
+$('#persistBtn').addEventListener('click', async ()=>{ await askPersist(); toast('הבקשה נשלחה לדפדפן'); });
+document.querySelector('nav button[data-tab="set"]').addEventListener('click', showStorage);
+
+$('#wipeBtn').addEventListener('click',()=>$('#wipeAsk').classList.remove('hide'));
+$('#wipeNo').addEventListener('click',()=>$('#wipeAsk').classList.add('hide'));
+$('#wipeYes').addEventListener('click', async ()=>{
+  try{ localStorage.clear(); }catch(e){}
+  try{ if(window.caches){ for(const k of await caches.keys()) await caches.delete(k); } }catch(e){}
+  try{ if(navigator.serviceWorker){ for(const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } }catch(e){}
+  try{ if(indexedDB.databases){ for(const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name); } }catch(e){}
+  location.reload();
+});
+
+// ---------- start ----------
+refreshLockUI();
+if(noTrace()) wipeTexts();
+if(isLockSet()) lockNow(); else loadTexts();
+window.addEventListener('pagehide',()=>{ if(noTrace()){ resetPlayer(); TEXT_IDS.forEach(id=>{ $('#'+id).value=''; }); wipeTexts(); } });
 
 // ---------- offline / install ----------
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
