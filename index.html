@@ -164,6 +164,7 @@
         <select id="engine">
           <option value="sys">קולות הטלפון: כל השפות, בלי רשת</option>
           <option value="ai">קולות AI: אנגלית בלבד (ניסיוני, כ-90MB)</option>
+          <option value="gem">🎭 הקראה דרמטית: Gemini (ענן)</option>
         </select>
       </div>
       <div style="margin-top:10px">
@@ -174,6 +175,23 @@
       <div style="margin-top:10px">
         <label for="rate">מהירות: <span id="rateV">1.0</span></label>
         <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1">
+      </div>
+      <div id="gemRow" class="hide" style="margin-top:10px">
+        <label for="gemStyle">סגנון הקראה</label>
+        <select id="gemStyle">
+          <option value="warm, expressive storyteller; emotion and intonation follow the story naturally">📖 מספר סיפורים חם ומלא רגש</option>
+          <option value="dramatic and suspenseful, building tension, with meaningful pauses">🎬 דרמטי ומותח</option>
+          <option value="cheerful, upbeat and enthusiastic">😄 שמח ונלהב</option>
+          <option value="calm, soft and soothing">🌙 רגוע ומרגיע</option>
+          <option value="playful, animated bedtime story for children, with funny character voices">🧸 סיפור לילדים</option>
+          <option value="clear, confident news anchor">📰 קריין חדשות</option>
+          <option value="">ללא סגנון (טבעי)</option>
+          <option value="custom">✍️ סגנון משלי…</option>
+        </select>
+        <input id="gemCustom" class="hide" type="text" placeholder="למשל: whispered and mysterious (עדיף באנגלית)" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px">
+        <p class="note">טיפ: אפשר לשתול בטקסט צחוק, אנחה או הפסקה: <span dir="ltr">&lt;laugh&gt; &lt;sigh&gt; &lt;short pause&gt; &lt;long pause&gt;</span></p>
+        <p class="note">⚠️ במצב הזה הטקסט נשלח ל-Google. לטקסטים פרטיים, השתמש בקולות הטלפון.</p>
+        <div id="gemNoKey" class="err hide">חסר מפתח API. הגדר אותו בלשונית ⚙️ ← 🎭 הקראה דרמטית.</div>
       </div>
       <div id="pitchRow" style="margin-top:10px">
         <label for="pitch">גובה קול: <span id="pitchV">1.0</span></label>
@@ -189,7 +207,7 @@
       <progress id="ttsProg" value="0" max="100" hidden></progress>
       <div id="ttsStatus" class="status"></div>
 
-      <p class="note"><b>האזנה ברקע:</b> עם קולות ה-AI לוחצים "הכן להאזנה ברקע". כל ההקראה נבנית כקובץ שמע אחד, ואז אפשר לכבות את המסך ולשלוט מתוך מסך הנעילה. קולות הטלפון בדרך כלל נעצרים כשהמסך כבה, כי זו מגבלה של הדפדפן.</p>
+      <p class="note"><b>האזנה ברקע:</b> עם קולות ה-AI או בהקראה הדרמטית לוחצים "הכן להאזנה ברקע". כל ההקראה נבנית כקובץ שמע אחד, ואז אפשר לכבות את המסך ולשלוט מתוך מסך הנעילה. קולות הטלפון בדרך כלל נעצרים כשהמסך כבה, כי זו מגבלה של הדפדפן.</p>
       <p class="note">קולות AI: 22 קולות באנגלית (12 נשים, 10 גברים). נשמעים טבעיים יותר, רצים על הטלפון ונשמרים בו אחרי הורדה ראשונה. כרגע יש רק אנגלית.</p>
       <p class="note">קולות הטלפון: חינמיים ועובדים בלי רשת. אין קול עברי ברשימה? באנדרואיד: הגדרות ← נגישות ← המרת טקסט לדיבור ← מנוע Google ← התקנת נתוני קול ← עברית. באייפון: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית.</p>
     </div>
@@ -222,6 +240,20 @@
           <button id="pinRemove" class="b">בטל נעילה</button>
         </div>
       </div>
+    </div>
+    <div class="card">
+      <h2>🎭 הקראה דרמטית (Gemini)</h2>
+      <p class="note">הקראה עם רגש ואינטונציה, כולל עברית. הטקסט שמוקרא במצב הזה נשלח ל-Google. המפתח נשמר רק בטלפון שלך, ואם יש נעילה בקוד הוא נשמר מוצפן.</p>
+      <label for="gemKey">מפתח API מ-Google AI Studio</label>
+      <input id="gemKey" class="pin" type="password" autocomplete="off" spellcheck="false" style="font-size:15px;letter-spacing:0" placeholder="AIza…">
+      <div class="row"><button id="gemKeySave" class="b p">שמור מפתח</button><button id="gemKeyDel" class="b">מחק מפתח</button></div>
+      <div id="gemKeyInfo" class="status"></div>
+      <label for="gemModel" style="margin-top:10px">מודל</label>
+      <select id="gemModel">
+        <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS: הכי איכותי</option>
+        <option value="gemini-3.8-flash-lite-tts">Gemini 3.8 Flash-Lite TTS: זול ומהיר</option>
+        <option value="gemini-3.1-flash-tts-preview">Gemini 3.1 Flash TTS (preview)</option>
+      </select>
     </div>
     <div class="card">
       <h2>🧹 פרטיות</h2>
@@ -381,10 +413,11 @@ function getWorker(){
     else if(data.type==='ready'){ pr.hidden=true; st.textContent='המודל מוכן. מתמלל… (זה יכול לקחת זמן)'; askPersist(); }
     else if(data.type==='chunk'){ st.textContent=`מתמלל… ${data.done} מתוך ${data.total} קטעים`; }
     else if(data.type==='done'){ busy=false; setBusy(false);
-      if(isLockSet() && !cryptoKey){ pendingFile.push(data.text.trim()); }
-      else { const prev=$('#fileText').value; setText('fileText', (prev?prev+'\n\n':'')+data.text.trim()); }
-      st.textContent=`הסתיים בתוך ${data.secs} שניות.`; toast('התמלול הסתיים'); }
-    else if(data.type==='error'){ busy=false; setBusy(false); pr.hidden=true; st.textContent='שגיאה: '+data.msg; }
+      const out = (multiRun || fileQueue.length ? `— ${curName} —\n` : '') + data.text.trim();
+      if(isLockSet() && !cryptoKey){ pendingFile.push(out); }
+      else { const prev=$('#fileText').value; setText('fileText', (prev?prev+'\n\n':'')+out); }
+      st.textContent=`הסתיים בתוך ${data.secs} שניות.` + (fileQueue.length?` נשארו ${fileQueue.length} בתור…`:''); toast('התמלול הסתיים'); nextInQueue(); }
+    else if(data.type==='error'){ busy=false; setBusy(false); pr.hidden=true; st.textContent='שגיאה: '+data.msg; nextInQueue(); }
   };
   worker.onerror = e=>{ busy=false; setBusy(false); $('#fileStatus').textContent='שגיאה בטעינת מנוע התמלול: '+(e.message||'לא ידוע'); };
   return worker;
@@ -402,15 +435,19 @@ async function toMono16k(arrayBuf){
   const rendered = await off.startRendering();
   return {pcm: rendered.getChannelData(0), secs: decoded.duration};
 }
+let fileQueue=[], curName='', multiRun=false;
+function nextInQueue(){ if(fileQueue.length){ const [b,n]=fileQueue.shift(); transcribeBlob(b,n); } else multiRun=false; }
 async function transcribeBlob(blob, name){
-  if(busy) return; busy=true; setBusy(true);
+  if(busy){ fileQueue.push([blob,name]); multiRun=true; $('#fileStatus').textContent=`בתור: ${fileQueue.length} קבצים נוספים`; return; }
+  busy=true; setBusy(true); curName=name;
   $('#fileName').textContent = name;
   $('#fileStatus').textContent='מפענח את קובץ השמע…';
   try{
     const {pcm, secs} = await toMono16k(await blob.arrayBuffer());
+    blob=null; // drop the audio from memory as soon as it is decoded
     $('#fileName').textContent = `${name} · ${Math.round(secs)} שניות`;
     getWorker().postMessage({audio:pcm, model:modelSel.value, language:whisperLang()}, [pcm.buffer]);
-  }catch(e){ busy=false; setBusy(false); $('#fileStatus').textContent='לא הצלחתי לקרוא את הקובץ. נסה פורמט אחר (mp3, m4a, wav).'; }
+  }catch(e){ busy=false; setBusy(false); $('#fileStatus').textContent='לא הצלחתי לקרוא את הקובץ. נסה פורמט אחר (mp3, m4a, wav).'; nextInQueue(); }
 }
 $('#pickBtn').addEventListener('click',()=>$('#fileIn').click());
 $('#fileIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) transcribeBlob(f, f.name); e.target.value=''; });
@@ -437,7 +474,19 @@ rate.value=store.get('rate','1'); $('#rateV').textContent=Number(rate.value).toF
 pitch.value=store.get('pitch','1'); $('#pitchV').textContent=Number(pitch.value).toFixed(1);
 engineSel.value=store.get('engine','sys');
 allVoices.checked=store.get('allVoices','0')==='1';
-const isAI=()=>engineSel.value==='ai';
+const isAI=()=>engineSel.value!=='sys';   // engines that produce audio we play ourselves (Kokoro, Gemini)
+const isGem=()=>engineSel.value==='gem';
+let gemKey='';   // Gemini API key, kept in memory; stored encrypted when a PIN lock is set
+// Gemini prebuilt voices (name, gender, character)
+const GEM_VOICES=[['Sulafat','👩','חם'],['Kore','👩','יציב'],['Aoede','👩','קליל'],['Leda','👩','צעיר'],['Zephyr','👩','בהיר'],['Achernar','👩','רך'],['Vindemiatrix','👩','עדין'],['Despina','👩','חלק'],['Gacrux','👩','בוגר'],['Callirrhoe','👩','נינוח'],['Laomedeia','👩','אנרגטי'],['Autonoe','👩','בהיר'],
+  ['Charon','👨','מסביר'],['Puck','👨','אנרגטי'],['Fenrir','👨','נלהב'],['Orus','👨','יציב'],['Achird','👨','ידידותי'],['Sadachbia','👨','תוסס'],['Algieba','👨','חלק'],['Iapetus','👨','צלול'],['Algenib','👨','מחוספס'],['Schedar','👨','מאוזן'],['Umbriel','👨','נינוח'],['Enceladus','👨','נושם'],['Sadaltager','👨','בקיא'],['Zubenelgenubi','👨','יומיומי'],['Rasalgethi','👨','מסביר'],['Alnilam','👨','יציב']];
+const gemStyleSel=$('#gemStyle'), gemCustom=$('#gemCustom');
+gemStyleSel.value=store.get('gem_style', gemStyleSel.options[0].value);
+gemCustom.value=store.get('gem_custom','');
+gemCustom.classList.toggle('hide', gemStyleSel.value!=='custom');
+const gemStyle=()=> gemStyleSel.value==='custom' ? gemCustom.value.trim() : gemStyleSel.value;
+gemStyleSel.addEventListener('change',()=>{ store.set('gem_style',gemStyleSel.value); gemCustom.classList.toggle('hide', gemStyleSel.value!=='custom'); settingChanged(); });
+gemCustom.addEventListener('change',()=>{ store.set('gem_custom',gemCustom.value); settingChanged(); });
 
 // High-quality on-device English voices (Kokoro)
 const AI_VOICES=[
@@ -446,14 +495,22 @@ const AI_VOICES=[
   ['am_michael','👨 Michael · גבר, ארה״ב (מומלץ)'],['am_fenrir','👨 Fenrir · גבר, ארה״ב'],['am_puck','👨 Puck · גבר, ארה״ב'],['am_adam','👨 Adam · גבר, ארה״ב'],['am_liam','👨 Liam · גבר, ארה״ב'],['am_onyx','👨 Onyx · גבר, ארה״ב'],
   ['bm_george','👨 George · גבר, בריטניה'],['bm_fable','👨 Fable · גבר, בריטניה'],['bm_lewis','👨 Lewis · גבר, בריטניה'],['bm_daniel','👨 Daniel · גבר, בריטניה']];
 
-const voiceKey=()=> isAI() ? 'voice_ai' : 'voice_'+langSel.value.slice(0,2).toLowerCase();
+const voiceKey=()=> isGem() ? 'voice_gem' : isAI() ? 'voice_ai' : 'voice_'+langSel.value.slice(0,2).toLowerCase();
 function fillVoices(){
   const isA=isAI();
   $('#allVoicesRow').classList.toggle('hide', isA);
   $('#pitchRow').classList.toggle('hide', isA);
   $('#saveAudioBtn').classList.toggle('hide', !isA);
   $('#bgBtn').classList.toggle('hide', !isA);
+  $('#gemRow').classList.toggle('hide', !isGem());
   voiceSel.innerHTML='';
+  if(isGem()){
+    GEM_VOICES.forEach(([id,g,d])=>{ const o=document.createElement('option'); o.value=id; o.textContent=`${g} ${id} · ${d}`; voiceSel.appendChild(o); });
+    voiceSel.value=store.get('voice_gem','Sulafat');
+    $('#gemNoKey').classList.toggle('hide', !!gemKey);
+    $('#ttsStatus').textContent='';
+    return;
+  }
   if(isA){
     AI_VOICES.forEach(([id,name])=>{ const o=document.createElement('option'); o.value=id; o.textContent=name; voiceSel.appendChild(o); });
     voiceSel.value=store.get('voice_ai','af_heart');
@@ -493,6 +550,11 @@ function splitText(t){ // sentence-sized chunks: Chrome cuts long utterances, Ko
   if(cur.trim()) out.push(cur.trim());
   return out.flatMap(c=> c.length<=220 ? [c] : c.match(/.{1,200}(\s|$)/g).map(s=>s.trim())).filter(Boolean);
 }
+function splitBig(t){ // paragraph-sized blocks (~600 chars) for cloud voices
+  const sents=splitText(t), out=[]; let cur='';
+  for(const s of sents){ if(cur && (cur.length+s.length)>600){ out.push(cur); cur=s; } else cur = cur ? cur+' '+s : s; }
+  if(cur) out.push(cur); return out;
+}
 function hash(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return (h>>>0).toString(36); }
 const fmt=s=>{ s=Math.max(0,Math.round(s||0)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
 
@@ -500,9 +562,9 @@ const fmt=s=>{ s=Math.max(0,Math.round(s||0)); return Math.floor(s/60)+':'+Strin
 let chunks=[], cum=[], idx=0, playing=false, textHash='';
 function prepare(){
   const t=$('#ttsText').value.trim(); if(!t) return false;
-  const h=hash(t);
+  const h=hash(t)+(isGem()?'g':'');
   if(h!==textHash){
-    textHash=h; chunks=splitText(t);
+    textHash=h; chunks=isGem()?splitBig(t):splitText(t);
     cum=[0]; chunks.forEach(c=>cum.push(cum[cum.length-1]+c.length));
     const saved=store.get('tts_pos','').split('#');
     idx = saved[0]===h ? Math.min(Number(saved[1])||0, chunks.length-1) : 0;
@@ -531,7 +593,7 @@ function updatePos(scroll){
   let left;
   if(isAI() && aiFull && audioEl.duration) left=audioEl.duration-audioEl.currentTime;
   else left=(cum[n]-cum[idx])/(14*Number(rate.value));
-  $('#posInfo').textContent=`משפט ${idx+1} מתוך ${n} · ${pct}% · נותרו כ-${fmt(left)}`;
+  $('#posInfo').textContent=`${isGem()?'קטע':'משפט'} ${idx+1} מתוך ${n} · ${pct}% · נותרו כ-${fmt(left)}`;
   if(!noTrace()) store.set('tts_pos', textHash+'#'+idx);
   if('mediaSession' in navigator && playing){
     try{ navigator.mediaSession.metadata=new MediaMetadata({title:'קול וטקסט', artist:(chunks[idx]||'').slice(0,80), artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]}); }catch(e){}
@@ -574,7 +636,7 @@ function sysPlayFrom(i){
 // ================= AI voices =================
 let ttsWorker=null, aiJob=0, aiCache=[], aiSr=24000, aiKey='', aiWaiting=-1, aiFull=null, aiOffsets=[], bgPreparing=false;
 const audioEl=new Audio(); audioEl.preload='auto';
-const aiKeyNow=()=>voiceSel.value+'|'+rate.value+'|'+textHash;
+const aiKeyNow=()=> isGem() ? 'gem|'+voiceSel.value+'|'+gemStyle()+'|'+$('#gemModel').value+'|'+textHash : voiceSel.value+'|'+rate.value+'|'+textHash;
 function resetAI(){ aiCache=[]; aiKey=''; aiWaiting=-1; dropFull(); }
 function dropFull(){ if(aiFull){ try{ audioEl.pause(); }catch(e){} URL.revokeObjectURL(aiFull); } aiFull=null; aiOffsets=[]; $('#saveAudioBtn').disabled=true; }
 function ensureKey(){ if(aiKey!==aiKeyNow()){ aiCache=[]; dropFull(); aiKey=aiKeyNow(); } }
@@ -597,6 +659,13 @@ function getTtsWorker(){
     if(data.type==='ready'){ pr.hidden=true; st.textContent=''; askPersist(); return; }
     if(data.type==='error'){ pr.hidden=true; st.textContent='שגיאה במנוע קולות AI: '+data.msg; return; }
     if(data.type!=='audio') return;
+    handleAudio(data);
+  };
+  ttsWorker.onerror=e=>{ $('#ttsStatus').textContent='שגיאה בטעינת קולות AI: '+(e.message||'לא ידוע'); };
+  return ttsWorker;
+}
+function handleAudio(data){
+    const st=$('#ttsStatus'), pr=$('#ttsProg');
     aiSr=data.sr;
     if(data.key==='__test'){ const url=URL.createObjectURL(wavBlob(data.pcm,data.sr)); stopAudio(); audioEl.src=url; audioEl.onended=()=>URL.revokeObjectURL(url); st.textContent=''; audioEl.play().catch(()=>{}); return; }
     if(data.key!==aiKey) return;
@@ -607,25 +676,114 @@ function getTtsWorker(){
       if(done===chunks.length) buildFull();
     }
     if(playing && !aiFull && aiWaiting===data.i){ aiWaiting=-1; playChunk(data.i); }
-  };
-  ttsWorker.onerror=e=>{ $('#ttsStatus').textContent='שגיאה בטעינת קולות AI: '+(e.message||'לא ידוע'); };
-  return ttsWorker;
 }
+
+// ================= Gemini TTS (cloud) =================
+function loadGemKey(){
+  if(isLockSet()){ const e=store.get('gem_key_e',''); if(e && cryptoKey) dec(e).then(k=>{ gemKey=k; gemKeyUI(); }).catch(()=>{}); else { gemKey=''; gemKeyUI(); } }
+  else { gemKey=store.get('gem_key',''); gemKeyUI(); }
+}
+async function saveGemKey(k){
+  gemKey=k;
+  if(!k){ store.del('gem_key'); store.del('gem_key_e'); }
+  else if(isLockSet()){ if(cryptoKey){ store.set('gem_key_e', await enc(k)); store.del('gem_key'); } }
+  else { store.set('gem_key', k); store.del('gem_key_e'); }
+  gemKeyUI();
+}
+function gemKeyUI(){
+  const i=$('#gemKeyInfo'); if(i) i.textContent = gemKey ? `✅ מפתח שמור (…${gemKey.slice(-4)})` : 'אין מפתח שמור';
+  const n=$('#gemNoKey'); if(n) n.classList.toggle('hide', !!gemKey || !isGem());
+}
+function b64ToBytes(b){ const bin=atob(b); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+function findAudioB64(o){ // the audio comes back base64-encoded somewhere in the response; find the long base64 string
+  if(!o || typeof o!=='object') return null;
+  for(const k of Object.keys(o)){
+    const v=o[k];
+    if(typeof v==='string' && (k==='data'||k==='audio') && v.length>200) return v;
+    if(typeof v==='object'){ const r=findAudioB64(v); if(r) return r; }
+  }
+  return null;
+}
+function pcmFromAudioBytes(u){ // WAV (RIFF) or raw 16-bit PCM → Float32 + sample rate
+  let sr=24000, off=0, len=u.length;
+  const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);
+  if(u.length>12 && String.fromCharCode(u[0],u[1],u[2],u[3])==='RIFF'){
+    let p=12;
+    while(p+8<=u.length){
+      const id=String.fromCharCode(u[p],u[p+1],u[p+2],u[p+3]), sz=dv.getUint32(p+4,true);
+      if(id==='fmt ') sr=dv.getUint32(p+12,true);
+      if(id==='data'){ off=p+8; len=Math.min(sz,u.length-off); break; }
+      p+=8+sz+(sz%2);
+    }
+  }
+  const n=Math.floor(len/2), f=new Float32Array(n);
+  for(let i=0;i<n;i++) f[i]=dv.getInt16(off+i*2,true)/32768;
+  return {pcm:f, sr};
+}
+async function gemSynth(text, voice, style){
+  const model=$('#gemModel').value;
+  const part={type:'text', text};
+  if(style) part.annotations=[{type:'speech_metadata', style}];
+  const body={model, input:[{type:'user_input', content:[part]}], response_format:{type:'audio'}, generation_config:{speech_config:[{voice}]}};
+  for(let attempt=0; attempt<4; attempt++){
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{
+      method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':gemKey}, body:JSON.stringify(body)});
+    if(res.status===429 || res.status===503){
+      const wait=20*(attempt+1);
+      $('#ttsStatus').textContent=`הגעת למגבלת שימוש של Google. מנסה שוב בעוד ${wait} שניות…`;
+      await new Promise(r=>setTimeout(r,wait*1000)); continue;
+    }
+    const json=await res.json().catch(()=>({}));
+    if(!res.ok){
+      const msg=(json.error&&json.error.message)||('HTTP '+res.status);
+      if(res.status===400 && /api key/i.test(msg)) throw new Error('המפתח לא תקין. בדוק אותו ב-⚙️.');
+      if(res.status===403) throw new Error('אין הרשאה: המפתח חסום או שה-API לא מופעל בפרויקט.');
+      if(res.status===404) throw new Error('המודל לא נמצא. נסה מודל אחר ב-⚙️.');
+      throw new Error(msg);
+    }
+    const b=findAudioB64(json); if(!b) throw new Error('לא התקבל שמע מהשרת.');
+    return pcmFromAudioBytes(b64ToBytes(b));
+  }
+  throw new Error('מגבלת השימוש לא התאפסה. נסה שוב מאוחר יותר.');
+}
+async function gemGen(job, key, items){
+  for(const it of items){
+    if(job!==aiJob) return;
+    try{
+      const {pcm, sr}=await gemSynth(it.text, voiceSel.value, gemStyle());
+      if(job!==aiJob) return;
+      if(key==='__test'){ handleAudio({key:'__test', pcm, sr}); return; }
+      handleAudio({key, i:it.i, pcm, sr});
+    }catch(e){
+      if(job!==aiJob) return;
+      setPlayingUI(false); bgPreparing=false; $('#ttsProg').hidden=true;
+      $('#ttsStatus').textContent='שגיאה בהקראה הדרמטית: '+((e&&e.message)||'החיבור ל-Google נכשל.');
+      return;
+    }
+  }
+}
+function needKey(){ if(isGem() && !gemKey){ $('#ttsStatus').textContent='חסר מפתח API. הגדר אותו בלשונית ⚙️.'; setPlayingUI(false); return true; } return false; }
+$('#gemModel').value=store.get('gem_model','gemini-3.8-flash-tts');
+$('#gemModel').addEventListener('change',()=>{ store.set('gem_model',$('#gemModel').value); settingChanged(); });
+$('#gemKeySave').addEventListener('click',async()=>{ const k=$('#gemKey').value.trim(); if(!k){ toast('הדבק מפתח'); return; } await saveGemKey(k); $('#gemKey').value=''; toast('המפתח נשמר'); });
+$('#gemKeyDel').addEventListener('click',async()=>{ await saveGemKey(''); toast('המפתח נמחק'); });
 function requestGen(from){
   const items=[]; for(let i=from;i<chunks.length;i++) if(!aiCache[i]) items.push({i, text:chunks[i]});
   if(bgPreparing) for(let i=0;i<from;i++) if(!aiCache[i]) items.push({i, text:chunks[i]});
   if(!items.length) return;
+  if(isGem()){ if(needKey()) return; gemGen(++aiJob, aiKey, items); return; }
   getTtsWorker().postMessage({type:'speak', job:++aiJob, key:aiKey, items, voice:voiceSel.value, speed:Number(rate.value)});
 }
 function aiPlayFrom(i){
   ensureKey(); stopAudio();
-  if(aiFull){ audioEl.currentTime=aiOffsets[i]; audioEl.onended=()=>finish(); audioEl.play().catch(()=>{}); return; }
+  if(needKey()) return;
+  if(aiFull){ audioEl.currentTime=aiOffsets[i]; audioEl.playbackRate=isGem()?Number(rate.value):1; audioEl.onended=()=>finish(); audioEl.play().catch(()=>{}); return; }
   if(aiCache[i]) playChunk(i); else { aiWaiting=i; $('#ttsStatus').textContent='מייצר קול…'; }
   requestGen(i);
 }
 function playChunk(i){
   const url=URL.createObjectURL(wavBlob(aiCache[i],aiSr));
-  audioEl.src=url;
+  audioEl.src=url; audioEl.playbackRate=isGem()?Number(rate.value):1;
   audioEl.onended=()=>{ URL.revokeObjectURL(url); if(!playing) return;
     if(i+1<chunks.length){ idx=i+1; updatePos(); if(aiCache[idx]) playChunk(idx); else { aiWaiting=idx; $('#ttsStatus').textContent='מייצר את ההמשך…'; } }
     else finish(); };
@@ -679,6 +837,7 @@ $('#ttsText').addEventListener('input',()=>{ if(playing) stopAll(); playBtn.text
 $('#testBtn').addEventListener('click',()=>{
   const samples={he:'שלום, זה הקול שבחרת. ככה הוא נשמע.', en:'Hello, this is the voice you chose. This is how it sounds.', ar:'مرحبا، هذا هو الصوت الذي اخترته.', ru:'Привет, это выбранный вами голос.'};
   if(playing) pausePlayback();
+  if(isGem()){ if(needKey()) return; $('#ttsStatus').textContent='מכין דוגמה…'; gemGen(++aiJob, '__test', [{i:0, text: langSel.value.startsWith('en') ? 'Once upon a time, in a quiet little town, something unexpected happened…' : 'פעם, בעיירה קטנה ושקטה, קרה משהו שאף אחד לא ציפה לו… <short pause> ואז, פתאום, נשמעה דפיקה בדלת!'}]); return; }
   if(isAI()){ getTtsWorker().postMessage({type:'speak', job:++aiJob, key:'__test', items:[{i:0,text:samples.en}], voice:voiceSel.value, speed:Number(rate.value)}); $('#ttsStatus').textContent='מכין דוגמה…'; return; }
   if(!synth) return; sysStop();
   const u=new SpeechSynthesisUtterance(samples[langSel.value.slice(0,2)]||samples.en);
@@ -687,6 +846,7 @@ $('#testBtn').addEventListener('click',()=>{
 });
 $('#bgBtn').addEventListener('click',()=>{
   if(!prepare()){ toast('אין טקסט להקראה'); return; }
+  if(needKey()) return;
   showReader(true); ensureKey();
   if(aiFull){ playFrom(idx); return; }
   if(chunks.every((_,i)=>aiCache[i])){ buildFull(); return; }
@@ -723,7 +883,7 @@ function lockNow(){
   if(!isLockSet()) return;
   if(listening) stopDict();
   resetPlayer();
-  cryptoKey=null;
+  cryptoKey=null; gemKey='';
   TEXT_IDS.forEach(id=>{ $('#'+id).value=''; });
   $('#pinIn').value=''; $('#unlockErr').textContent='';
   $('#forgotAsk').classList.add('hide');
@@ -736,8 +896,8 @@ async function tryUnlock(){
   try{
     const key=await deriveKey(pin, unb64(store.get('lock_salt','')));
     if(await dec(store.get('lock_check',''), key)!=='ok') throw 0;
-    cryptoKey=key; store.del('lock_fails'); store.del('lock_until');
-    await loadTexts();
+    cryptoKey=key; store.del('lock_fails'); store.del('lock_until'); loadGemKey();
+    await loadTexts(); runShareInbox();
     if(pendingFile.length){ const prev=$('#fileText').value; setText('fileText',(prev?prev+'\n\n':'')+pendingFile.join('\n\n')); pendingFile=[]; }
     $('#lock').classList.remove('on'); $('#pinIn').value='';
   }catch(e){
@@ -752,7 +912,7 @@ $('#pinIn').addEventListener('keydown', e=>{ if(e.key==='Enter') tryUnlock(); })
 $('#forgotBtn').addEventListener('click',()=>$('#forgotAsk').classList.remove('hide'));
 $('#forgotNo').addEventListener('click',()=>$('#forgotAsk').classList.add('hide'));
 $('#forgotYes').addEventListener('click',()=>{
-  ['lock_salt','lock_check','lock_fails','lock_until'].forEach(k=>store.del(k));
+  ['lock_salt','lock_check','lock_fails','lock_until','gem_key_e'].forEach(k=>store.del(k));
   TEXT_IDS.forEach(id=>{ store.del('e_'+id); store.del('t_'+id); $('#'+id).value=''; });
   $('#lock').classList.remove('on'); refreshLockUI(); toast('הנעילה אופסה');
 });
@@ -765,7 +925,8 @@ $('#pinSet').addEventListener('click', async ()=>{
   const key=await deriveKey(a, salt);
   store.set('lock_salt', b64(salt)); store.set('lock_check', await enc('ok', key));
   cryptoKey=key;
-  for(const id of TEXT_IDS) await saveText(id); // migrate current texts to encrypted form
+  for(const id of TEXT_IDS) await saveText(id);
+  if(gemKey) await saveGemKey(gemKey); // re-save the API key in encrypted form // migrate current texts to encrypted form
   $('#pin1').value=''; $('#pin2').value='';
   refreshLockUI(); toast('הנעילה הופעלה');
 });
@@ -774,7 +935,7 @@ $('#pinRemove').addEventListener('click', async ()=>{
   const vals=TEXT_IDS.map(id=>$('#'+id).value);
   ['lock_salt','lock_check','lock_fails','lock_until'].forEach(k=>store.del(k));
   TEXT_IDS.forEach((id,i)=>{ store.del('e_'+id); store.set('t_'+id, vals[i]); });
-  cryptoKey=null; refreshLockUI(); toast('הנעילה בוטלה');
+  const k=gemKey; cryptoKey=null; await saveGemKey(k); refreshLockUI(); toast('הנעילה בוטלה');
 });
 const ntc=$('#noTraceChk'), loc=$('#localOnlyChk');
 ntc.checked=noTrace(); loc.checked=store.get('localOnly','1')==='1';
@@ -812,10 +973,35 @@ $('#wipeYes').addEventListener('click', async ()=>{
   location.reload();
 });
 
+// ================= 5. SHARE FROM WHATSAPP / OTHER APPS =================
+// The service worker puts shared items in a temporary cache; we take them out and delete them right away.
+async function runShareInbox(){
+  if(!window.caches) return;
+  let c; try{ c=await caches.open('share-inbox'); }catch(e){ return; }
+  const reqs=await c.keys(); if(!reqs.length) return;
+  const items=[];
+  for(const r of reqs){ const res=await c.match(r); items.push([r.url, res]); await c.delete(r); }
+  try{ await caches.delete('share-inbox'); }catch(e){}
+  if(location.search) history.replaceState(null,'',location.pathname);
+  items.sort((a,b)=>a[0].localeCompare(b[0], undefined, {numeric:true}));
+  let gotAudio=false;
+  for(const [url,res] of items){
+    if(url.includes('__shared_text')){
+      const t=(await res.text()).trim(); if(!t) continue;
+      resetPlayer(); setText('ttsText', t); document.querySelector('nav button[data-tab="tts"]').click(); toast('הטקסט מוכן להקראה');
+    } else {
+      const name=decodeURIComponent(res.headers.get('x-name')||'הודעה קולית');
+      const blob=await res.blob();
+      if(!gotAudio){ document.querySelector('nav button[data-tab="file"]').click(); gotAudio=true; }
+      transcribeBlob(blob, name);
+    }
+  }
+}
+
 // ---------- start ----------
 refreshLockUI();
 if(noTrace()) wipeTexts();
-if(isLockSet()) lockNow(); else loadTexts();
+if(isLockSet()) lockNow(); else { loadTexts(); runShareInbox(); loadGemKey(); }
 window.addEventListener('pagehide',()=>{ if(noTrace()){ resetPlayer(); TEXT_IDS.forEach(id=>{ $('#'+id).value=''; }); wipeTexts(); } });
 
 // ---------- offline / install ----------
