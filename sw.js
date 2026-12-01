@@ -1,5 +1,5 @@
 // App-shell cache so the app opens offline. Whisper models are cached separately by transformers.js.
-const CACHE = 'kol-vetext-v7';
+const CACHE = 'kol-vetext-v8';
 const SHELL = ['./', './index.html', './worker.js', './tts-worker.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
